@@ -13,6 +13,23 @@ const COLORS = [
 let calves = load();
 let mode = 'live';
 
+/* Один раз чистим дубликаты по номеру при загрузке */
+(function dedupeOnLoad(){
+  const seen = new Set();
+  const cleaned = [];
+  calves.forEach(c => {
+    const key = String(c.number || '').trim().toLowerCase();
+    if (!key) return;
+    if (seen.has(key)) return;
+    seen.add(key);
+    cleaned.push(c);
+  });
+  if (cleaned.length !== calves.length) {
+    calves = cleaned;
+    persist();
+  }
+})();
+
 function uid() {
   if (window.crypto && crypto.randomUUID) {
     try { return crypto.randomUUID(); } catch (e) {}
@@ -312,6 +329,16 @@ function saveCalf(e) {
   }
 
   const id = document.getElementById('f-id').value;
+
+  // Защита от дублей по номеру при создании
+  if (!id) {
+    const dup = calves.find(c => String(c.number).trim().toLowerCase() === number.toLowerCase());
+    if (dup) {
+      alert(`Телёнок с номером ${number} уже есть.`);
+      return false;
+    }
+  }
+
   const data = {
     number,
     birthWeight,
