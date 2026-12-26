@@ -22,7 +22,6 @@
     <div class="splash-title">УЧЁТ ТЕЛЯТ</div>
   </div>
 
-  <!-- ПИН-экран -->
   <div id="pin-screen" class="pin-screen hidden">
     <div class="pin-box">
       <h3>Введите ПИН</h3>
@@ -81,7 +80,6 @@
         </div>
       </div>
 
-      <!-- Сводка по группе -->
       <div class="group-summary" id="group-summary" style="display:none">
         <div class="gs-row"><span class="k">Средний привес бычков</span><span class="v" id="gs-male">—</span></div>
         <div class="gs-row"><span class="k">Средний привес тёлочек</span><span class="v" id="gs-female">—</span></div>
@@ -99,14 +97,14 @@
         </div>
         <div class="filters-row">
           <input id="f-num-sort" type="number" placeholder="Сортировать от №" oninput="debouncedRender()">
-          <select id="f-sex" onchange="renderList()">
+          <select id="f-sex" onchange="onFilterChange()">
             <option value="">Пол: все</option>
             <option value="male">Бычки</option>
             <option value="female">Тёлочки</option>
           </select>
         </div>
         <div class="filters-row">
-          <select id="f-weight-type" onchange="renderList()">
+          <select id="f-weight-type" onchange="onFilterChange()">
             <option value="birth">Вес при рождении</option>
             <option value="last">Последний вес</option>
             <option value="gain">Среднесуточный</option>
@@ -195,7 +193,6 @@
 
   </div>
 
-  <!-- Настройки / цвета / экспорт / отчёт / история / пин -->
   <div class="colors" id="colors-modal" onclick="if(event.target===this)closeColors()">
     <div class="colors-box">
       <h3>Цвет акцента</h3>
@@ -209,6 +206,10 @@
       <div class="field" style="margin-bottom:0">
         <label>Ответственный</label>
         <input id="responsible" placeholder="Фамилия И.О.">
+      </div>
+      <div class="field" style="margin-top:10px; margin-bottom:0">
+        <label>Целевой вес, кг (для прогноза)</label>
+        <input id="target-weight" type="number" step="1" min="1" placeholder="400">
       </div>
 
       <h3 style="margin-top:18px">Данные</h3>
@@ -244,7 +245,6 @@
     </div>
   </div>
 
-  <!-- Модалка нового взвешивания (карточка) -->
   <div class="modal" id="weigh-modal" onclick="if(event.target===this)closeWeighModal()">
     <div class="modal-box">
       <h3>Новое взвешивание</h3>
@@ -263,7 +263,6 @@
     </div>
   </div>
 
-  <!-- Пакетное взвешивание -->
   <div class="modal" id="batch-modal" onclick="if(event.target===this)closeBatchWeigh()">
     <div class="modal-box" style="max-width:420px">
       <h3>Пакетное взвешивание</h3>
@@ -279,7 +278,6 @@
     </div>
   </div>
 
-  <!-- Отчёт за период -->
   <div class="modal" id="report-modal" onclick="if(event.target===this)closeReport()">
     <div class="modal-box" style="max-width:380px">
       <h3>Отчёт за период</h3>
@@ -301,7 +299,6 @@
     </div>
   </div>
 
-  <!-- История изменений -->
   <div class="modal" id="history-modal" onclick="if(event.target===this)closeHistory()">
     <div class="modal-box" style="max-width:380px">
       <h3>История изменений</h3>
