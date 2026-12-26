@@ -278,21 +278,34 @@ function openForm(id) {
   screen('screen-form');
 }
 
+/* ---------- СОХРАНЕНИЕ ---------- */
 function saveCalf(e) {
   if (e && e.preventDefault) e.preventDefault();
 
   const id = document.getElementById('f-id').value;
-  const number = document.getElementById('f-number').value.trim();
-  const birthWeight = parseFloat(document.getElementById('f-weight').value);
-  const birth = document.getElementById('f-birth').value;
-  const sex = document.getElementById('f-sex').value;
+  const numberEl = document.getElementById('f-number');
+  const weightEl = document.getElementById('f-weight');
+  const birthEl  = document.getElementById('f-birth');
+  const sexEl    = document.getElementById('f-sex');
+
+  const number = numberEl.value.trim();
+  const birthWeight = parseFloat(weightEl.value);
+  const birth = birthEl.value;
+  const sex = sexEl.value;
   const arrival = document.getElementById('f-arrival').value;
   const lastWeight = parseFloat(document.getElementById('f-last-weight').value) || null;
   const lastDate = document.getElementById('f-last-date').value;
   const exit = document.getElementById('f-exit').value;
 
-  if (!number || isNaN(birthWeight) || !birth || !sex) {
-    alert('Заполните обязательные поля: номер, вес при рождении, дата рождения, пол.');
+  // Надёжная проверка
+  const errors = [];
+  if (!number) errors.push('номер');
+  if (isNaN(birthWeight)) errors.push('вес при рождении');
+  if (!birth) errors.push('дата рождения');
+  if (!sex) errors.push('пол');
+
+  if (errors.length) {
+    alert('Не заполнено: ' + errors.join(', '));
     return false;
   }
 
