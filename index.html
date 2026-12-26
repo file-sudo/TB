@@ -6,8 +6,9 @@
   <title>Учёт телят</title>
   <link rel="stylesheet" href="style.css">
   <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon-192.png">
   <meta name="theme-color" content="#0b0c10">
-  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="apple-touch-icon" href="icon-192.png">
 </head>
@@ -31,10 +32,9 @@
           <div class="hi">Журнал</div>
           <div class="sub" id="count">Всего: 0</div>
         </div>
-        <button class="gear" onclick="openColors()">⚙</button>
+        <button class="gear" type="button" onclick="openColors()">⚙</button>
       </div>
 
-      <!-- Карточка-сводка (как баланс в референсе) -->
       <div class="hero-card">
         <div class="hero-glow"></div>
         <div class="hero-label">АКТИВНЫЕ</div>
@@ -55,13 +55,11 @@
         </div>
       </div>
 
-      <!-- Переключатель Журнал / Архив -->
       <div class="tabs">
-        <button class="tab active" id="tab-live" onclick="setMode('live')">Журнал</button>
-        <button class="tab" id="tab-archive" onclick="setMode('archive')">Архив (сданы)</button>
+        <button class="tab active" type="button" id="tab-live" onclick="setMode('live')">Журнал</button>
+        <button class="tab" type="button" id="tab-archive" onclick="setMode('archive')">Архив (сданы)</button>
       </div>
 
-      <!-- Поиск и фильтры -->
       <div class="filters">
         <div class="search">
           <span>🔍</span>
@@ -87,13 +85,12 @@
           </select>
           <input id="f-weight-val" type="number" step="0.01" min="0" placeholder="от, кг" oninput="renderList()">
         </div>
-        <button class="reset-btn" onclick="resetFilters()">Сбросить фильтры</button>
+        <button class="reset-btn" type="button" onclick="resetFilters()">Сбросить фильтры</button>
       </div>
 
-      <!-- Список -->
       <div id="list" class="list"></div>
 
-      <button class="fab" onclick="openForm()">+</button>
+      <button class="fab" type="button" onclick="openForm()">+</button>
     </div>
 
     <!-- Карточка телёнка -->
@@ -160,7 +157,7 @@
     <div class="colors-box">
       <h3>Цвет акцента</h3>
       <div class="swatches" id="swatches"></div>
-      <button class="colors-close" onclick="closeColors()">Готово</button>
+      <button class="colors-close" type="button" onclick="closeColors()">Готово</button>
     </div>
   </div>
 
