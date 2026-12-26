@@ -676,7 +676,6 @@ function buildWeighingIntervals(c) {
         const d1 = new Date(prev.date), d2 = new Date(w.date);
         days = Math.round((d2 - d1) / 86400000) + 1;
       } else {
-        // первый после рождения
         if (c.birth) {
           delta = Number(w.weight) - Number(c.birthWeight);
           const d1 = new Date(c.birth), d2 = new Date(w.date);
@@ -714,7 +713,7 @@ function openDetail(id) {
       <div class="row"><span class="k">Привес</span><span class="v">${fmt(g.gain)} кг</span></div>
       <div class="row"><span class="k">Дней (включительно)</span><span class="v">${g.days}</span></div>
       <div class="row"><span class="k">Среднесуточный</span><span class="v">${fmt(g.kg)} кг/сут</span></div>
-      <div class="row"><span class="k">Корм·сутки</span><span class="v">${g.days}</span></div>
+      <div class="row"><span class="k">Корм·сутки (итого)</span><span class="v">${g.days}</span></div>
       <div class="hint">Привес = вес последнего взвешивания − вес при рождении<br>Дней = дата взвешивания − дата рождения + 1</div>
     </div>` : `
     <div class="calc">
