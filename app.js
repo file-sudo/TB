@@ -1,10 +1,15 @@
-// APP: логика приложения — данные, история взвешиваний, график, расчёт, печать, демо
+// APP: логика приложения — данные, история взвешиваний, график, расчёт, печать, демо,
+// пакетное взвешивание, предупреждение о падении веса, сводка по группе, прогноз,
+// импорт CSV, отчёт, ПИН, виртуализация списка, история изменений
 const STORAGE_KEY = 'calves_v4';
 const COLOR_KEY = 'calves_color';
 const PRINT_KEY = 'calves_print';
 const DEMO_KEY = 'calves_demo_done';
 const DEMO_OFFERED_KEY = 'calves_demo_offered';
 const STALE_BANNER_KEY = 'calves_stale_hidden';
+const PIN_KEY = 'calves_pin';
+const HISTORY_KEY = 'calves_history';
+const HISTORY_LIMIT = 200;
 
 const COLORS = [
   { name: 'Красный',    val: '#ff4d4d' },
@@ -17,12 +22,16 @@ const COLORS = [
 ];
 
 const STALE_DAYS = 30;
+const DROP_WARN_PCT = 0.30;
+const LIST_CHUNK = 100;
+const TARGET_WEIGHT = 400;
 
 let calves = load();
 let mode = 'live';
 let currentDetailId = null;
 let weighTargetId = null;
 let renderTimer = null;
+let listChunk = LIST_CHUNK;
 
 function uid() {
   if (window.crypto && crypto.randomUUID) {
@@ -40,6 +49,22 @@ function load() {
 }
 function persist() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(calves));
+}
+
+/* ---------- ИСТОРИЯ ИЗМЕНЕНИЙ ---------- */
+function loadHistory() {
+  try { return JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; }
+  catch (e) { return []; }
+}
+function pushHistory(action, details) {
+  const log = loadHistory();
+  log.unshift({
+    ts: new Date().toISOString(),
+    action,
+    details: details || ''
+  });
+  if (log.length > HISTORY_LIMIT) log.length = HISTORY_LIMIT;
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(log));
 }
 
 /* ---------- МИГРАЦИЯ / НОРМАЛИЗАЦИЯ ---------- */
@@ -163,6 +188,7 @@ function exportData() {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  pushHistory('Экспорт JSON', `${calves.length} записей`);
 }
 
 function csvEscape(v) {
@@ -199,6 +225,7 @@ function exportCSV() {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  pushHistory('Экспорт CSV', `${calves.length} записей`);
 }
 
 function importData(ev) {
@@ -214,6 +241,7 @@ function importData(ev) {
       calves = migrate(list);
       persist();
       renderList();
+      pushHistory('Импорт JSON', `${list.length} записей`);
       alert('Данные загружены.');
     } catch (err) {
       alert('Не удалось прочитать файл: ' + err.message);
@@ -224,22 +252,139 @@ function importData(ev) {
   reader.readAsText(file);
 }
 
+/* ---------- ИМПОРТ CSV ---------- */
+function parseCSVLine(line, sep) {
+  const out = [];
+  let cur = '';
+  let inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQ) {
+      if (ch === '"') {
+        if (line[i + 1] === '"') { cur += '"'; i++; }
+        else inQ = false;
+      } else cur += ch;
+    } else {
+      if (ch === '"') inQ = true;
+      else if (ch === sep) { out.push(cur); cur = ''; }
+      else cur += ch;
+    }
+  }
+  out.push(cur);
+  return out;
+}
+
+function dateFromRu(s) {
+  if (!s) return '';
+  s = String(s).trim();
+  let m = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) return s;
+  return '';
+}
+
+function importCSV(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      let text = String(reader.result || '').replace(/^\uFEFF/, '');
+      const lines = text.split(/\r?\n/).filter(l => l.trim());
+      if (lines.length < 2) { alert('CSV пустой или без заголовка.'); return; }
+
+      const sep = lines[0].includes(';') ? ';' : ',';
+      const header = parseCSVLine(lines[0], sep).map(h => h.trim().toLowerCase());
+
+      const idx = {
+        number: header.findIndex(h => h.includes('номер')),
+        birthWeight: header.findIndex(h => h.includes('вес при рожд')),
+        birth: header.findIndex(h => h.includes('дата рожд')),
+        sex: header.findIndex(h => h === 'пол' || h.includes('пол')),
+        arrival: header.findIndex(h => h.includes('дата постановки')),
+        lastWeight: header.findIndex(h => h.includes('последний вес')),
+        lastDate: header.findIndex(h => h.includes('дата последн')),
+        exit: header.findIndex(h => h.includes('дата выбыт'))
+      };
+
+      if (idx.number === -1 || idx.birthWeight === -1 || idx.birth === -1) {
+        alert('В CSV не найдены обязательные столбцы: номер, вес при рождении, дата рождения.');
+        return;
+      }
+
+      let added = 0, updated = 0;
+      const imported = [];
+
+      for (let i = 1; i < lines.length; i++) {
+        const cols = parseCSVLine(lines[i], sep);
+        const number = (cols[idx.number] || '').trim();
+        if (!number) continue;
+
+        const birthWeight = parseFloat(String(cols[idx.birthWeight] || '').replace(',', '.'));
+        const birth = dateFromRu(cols[idx.birth]);
+        if (isNaN(birthWeight) || !birth) continue;
+
+        const sexRaw = (cols[idx.sex] || '').trim().toLowerCase();
+        const sex = sexRaw.startsWith('быч') || sexRaw === 'male' || sexRaw === 'м' ? 'male'
+                  : sexRaw.startsWith('тёл') || sexRaw.startsWith('тел') || sexRaw === 'female' || sexRaw === 'ж' ? 'female'
+                  : '';
+
+        const data = {
+          number,
+          birthWeight,
+          birth,
+          sex: sex || 'male',
+          arrival: idx.arrival >= 0 ? dateFromRu(cols[idx.arrival]) : '',
+          exit: idx.exit >= 0 ? dateFromRu(cols[idx.exit]) : ''
+        };
+
+        const lastWeight = idx.lastWeight >= 0 ? parseFloat(String(cols[idx.lastWeight] || '').replace(',', '.')) : NaN;
+        const lastDate = idx.lastDate >= 0 ? dateFromRu(cols[idx.lastDate]) : '';
+
+        const existing = calves.find(c => String(c.number).trim().toLowerCase() === number.toLowerCase());
+        let calf;
+
+        if (existing) {
+          Object.assign(existing, data);
+          calf = existing;
+          updated++;
+        } else {
+          calf = { id: uid(), ...data, weighings: [] };
+          calves.push(calf);
+          added++;
+        }
+
+        calf.weighings = normalizeWeighings(calf);
+        if (!isNaN(lastWeight) && lastDate) {
+          const ex = calf.weighings.find(w => w.date === lastDate);
+          if (ex) ex.weight = lastWeight;
+          else calf.weighings.push({ date: lastDate, weight: lastWeight });
+        }
+        calf.weighings = normalizeWeighings(calf);
+        refreshLastFromWeighings(calf);
+        imported.push(calf.number);
+      }
+
+      persist();
+      renderList();
+      pushHistory('Импорт CSV', `добавлено ${added}, обновлено ${updated}`);
+      alert(`Импорт CSV: добавлено ${added}, обновлено ${updated}.`);
+    } catch (err) {
+      alert('Ошибка импорта CSV: ' + err.message);
+    } finally {
+      ev.target.value = '';
+    }
+  };
+  reader.readAsText(file);
+}
+
 /* ---------- ДЕМО-ДАННЫЕ ---------- */
-function hasDemoActive() {
-  return localStorage.getItem(DEMO_KEY) === '1';
-}
-function markDemoActive() {
-  localStorage.setItem(DEMO_KEY, '1');
-}
-function unmarkDemoActive() {
-  localStorage.removeItem(DEMO_KEY);
-}
-function isDemoOffered() {
-  return localStorage.getItem(DEMO_OFFERED_KEY) === '1';
-}
-function markDemoOffered() {
-  localStorage.setItem(DEMO_OFFERED_KEY, '1');
-}
+function hasDemoActive() { return localStorage.getItem(DEMO_KEY) === '1'; }
+function markDemoActive() { localStorage.setItem(DEMO_KEY, '1'); }
+function unmarkDemoActive() { localStorage.removeItem(DEMO_KEY); }
+function isDemoOffered() { return localStorage.getItem(DEMO_OFFERED_KEY) === '1'; }
+function markDemoOffered() { localStorage.setItem(DEMO_OFFERED_KEY, '1'); }
 
 function createDemoData() {
   const today = new Date();
@@ -308,6 +453,7 @@ function createDemoData() {
   calves = list;
   persist();
   renderList();
+  pushHistory('Созданы демо-данные', `${list.length} телят`);
 }
 
 function clearDemo() {
@@ -318,6 +464,7 @@ function clearDemo() {
   unmarkDemoActive();
   document.getElementById('demo-banner').style.display = 'none';
   renderList();
+  pushHistory('Очищены демо-данные');
 }
 
 function initDemoFlow() {
@@ -325,9 +472,7 @@ function initDemoFlow() {
     document.getElementById('demo-banner').style.display = 'block';
     return;
   }
-
   if (isDemoOffered()) return;
-
   if (calves.length === 0) {
     const banner = document.getElementById('demo-banner');
     banner.style.display = 'block';
@@ -365,7 +510,7 @@ function getActiveFilter() {
   };
 }
 
-/* ---------- SPLASH / ЭКРАНЫ ---------- */
+/* ---------- SPLASH / ПИН / ЭКРАНЫ ---------- */
 function hideSplash() {
   const splash = document.getElementById('splash');
   if (!splash) return;
@@ -378,13 +523,52 @@ function hideSplash() {
 
   setTimeout(() => {
     splash.remove();
-    document.getElementById('app').classList.remove('hidden');
-    requestAnimationFrame(() => {
-      renderList();
-      initDemoFlow();
-      initStaleBanner();
-    });
+
+    const pin = localStorage.getItem(PIN_KEY);
+    if (pin) {
+      document.getElementById('pin-screen').classList.remove('hidden');
+    } else {
+      showApp();
+    }
   }, 600);
+}
+
+function showApp() {
+  document.getElementById('pin-screen').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  requestAnimationFrame(() => {
+    listChunk = LIST_CHUNK;
+    renderList();
+    initDemoFlow();
+    initStaleBanner();
+    renderGroupSummary();
+  });
+}
+
+function checkPin() {
+  const pin = localStorage.getItem(PIN_KEY);
+  const val = document.getElementById('pin-input').value.trim();
+  if (val === pin) {
+    showApp();
+  } else {
+    document.getElementById('pin-error').textContent = 'Неверный ПИН';
+    document.getElementById('pin-input').value = '';
+  }
+}
+
+function setPinPrompt() {
+  const val = prompt('Введите 4-значный ПИН (цифры):');
+  if (val == null) return;
+  const clean = val.trim();
+  if (!/^\d{4}$/.test(clean)) { alert('ПИН должен быть из 4 цифр.'); return; }
+  localStorage.setItem(PIN_KEY, clean);
+  pushHistory('Задан ПИН');
+  alert('ПИН сохранён.');
+}
+function clearPin() {
+  localStorage.removeItem(PIN_KEY);
+  pushHistory('ПИН удалён');
+  alert('ПИН удалён.');
 }
 
 function screen(id) {
@@ -448,11 +632,22 @@ function isStale(c) {
   return ds > STALE_DAYS;
 }
 
+/* ---------- ПРОГНОЗ ВЕСА ---------- */
+function buildForecast(c) {
+  const g = calcGain(c);
+  if (!g || g.kg <= 0) return null;
+  if (c.lastWeight >= TARGET_WEIGHT) return { reached: true };
+  const remaining = TARGET_WEIGHT - c.lastWeight;
+  const days = Math.ceil(remaining / g.kg);
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return { days, date: date.toLocaleDateString('ru-RU'), kg: g.kg };
+}
+
 /* ---------- БАННЕР «давно не взвеш.» ---------- */
 function initStaleBanner() {
   const hidden = sessionStorage.getItem(STALE_BANNER_KEY) === '1';
   if (hidden) return;
-
   const staleCount = calves.filter(c => !c.exit && isStale(c)).length;
   if (staleCount > 0) {
     const banner = document.getElementById('stale-banner');
@@ -469,11 +664,35 @@ function hideDemoBanner() {
   document.getElementById('demo-banner').style.display = 'none';
 }
 
+/* ---------- СВОДКА ПО ГРУППЕ ---------- */
+function renderGroupSummary() {
+  const active = calves.filter(c => !c.exit);
+  const gains = { male: [], female: [] };
+  active.forEach(c => {
+    const g = calcGain(c);
+    if (g && g.kg > 0) gains[c.sex].push(g.kg);
+  });
+
+  const avg = arr => arr.length ? arr.reduce((s, x) => s + x, 0) / arr.length : null;
+  const m = avg(gains.male);
+  const f = avg(gains.female);
+
+  const box = document.getElementById('group-summary');
+  if (m == null && f == null) {
+    box.style.display = 'none';
+    return;
+  }
+  box.style.display = 'grid';
+  document.getElementById('gs-male').textContent = m != null ? fmt(m) + ' кг/сут' : '—';
+  document.getElementById('gs-female').textContent = f != null ? fmt(f) + ' кг/сут' : '—';
+}
+
 /* ---------- РЕЖИМ / ФИЛЬТРЫ ---------- */
 function setMode(m) {
   mode = m;
   document.getElementById('tab-live').classList.toggle('active', m === 'live');
   document.getElementById('tab-archive').classList.toggle('active', m === 'archive');
+  listChunk = LIST_CHUNK;
   renderList();
 }
 function resetFilters() {
@@ -484,16 +703,17 @@ function resetFilters() {
   document.getElementById('f-birth-from').value = '';
   document.getElementById('f-birth-to').value = '';
   document.getElementById('search').value = '';
+  listChunk = LIST_CHUNK;
   renderList();
 }
 
 /* ---------- DEBOUNCE ---------- */
 function debouncedRender() {
   clearTimeout(renderTimer);
-  renderTimer = setTimeout(renderList, 180);
+  renderTimer = setTimeout(() => { listChunk = LIST_CHUNK; renderList(); }, 180);
 }
 
-/* ---------- СПИСОК ---------- */
+/* ---------- СПИСОК (порционный рендер) ---------- */
 function renderList() {
   const q = (document.getElementById('search').value || '').toLowerCase().trim();
   const numSort = parseFloat(document.getElementById('f-num-sort').value);
@@ -560,14 +780,18 @@ function renderList() {
   }
 
   const list = document.getElementById('list');
+  const more = document.getElementById('list-more');
+
   if (!items.length) {
     list.innerHTML = `<div class="empty">${mode === 'live'
       ? 'В журнале пока никого нет.<br>Нажмите «+», чтобы добавить.'
       : 'Архив пуст.'}</div>`;
+    more.innerHTML = '';
     return;
   }
 
-  list.innerHTML = items.map(c => {
+  const visible = items.slice(0, listChunk);
+  list.innerHTML = visible.map(c => {
     const g = getGain(c);
     const isOut = !!c.exit;
     const stale = !isOut && isStale(c);
@@ -579,15 +803,31 @@ function renderList() {
           <div class="num">№ ${escapeHtml(c.number)}</div>
           <div class="meta">${sexLabel(c.sex)} · род. ${fmtDate(c.birth)} · ${c.birthWeight} кг${feed ? ' · корм·сут: ' + feed : ''}</div>
         </div>
-        ${isOut
-          ? `<span class="status">сдан ${fmtDate(c.exit)}</span>`
-          : (stale
-              ? `<span class="stale-tag">давно не взвеш.</span>`
-              : (g ? `<span class="pill">${fmt(g.kg)} кг/сут</span>`
-                   : `<span class="pill zero">нет данных</span>`))}
+        <div class="item-actions">
+          ${isOut
+            ? `<span class="status">сдан ${fmtDate(c.exit)}</span>`
+            : (stale
+                ? `<span class="stale-tag">давно не взвеш.</span>`
+                : (g ? `<span class="pill">${fmt(g.kg)} кг/сут</span>`
+                     : `<span class="pill zero">нет данных</span>`))}
+          ${isOut ? '' : `<button class="mini-weigh" type="button" title="Взвесить" onclick="event.stopPropagation(); quickWeigh('${c.id}')">⚖</button>`}
+        </div>
       </div>
     `;
   }).join('');
+
+  if (items.length > listChunk) {
+    more.innerHTML = `<button class="btn btn-line" type="button" onclick="loadMore()">Показать ещё (${items.length - listChunk})</button>`;
+  } else {
+    more.innerHTML = '';
+  }
+
+  renderGroupSummary();
+}
+
+function loadMore() {
+  listChunk += LIST_CHUNK;
+  renderList();
 }
 
 /* ---------- ГРАФИК ---------- */
@@ -706,6 +946,7 @@ function openDetail(id) {
   const c = calves.find(x => x.id === id);
   if (!c) return;
   const g = calcGain(c);
+  const forecast = buildForecast(c);
 
   const calcHtml = g ? `
     <div class="calc">
@@ -719,6 +960,12 @@ function openDetail(id) {
       <h3>СРЕДНЕСУТОЧНЫЙ ПРИВЕС</h3>
       <div class="hint">Заполните вес и дату последнего взвешивания, чтобы рассчитать привес.</div>
     </div>`;
+
+  const forecastHtml = forecast
+    ? (forecast.reached
+        ? `<div class="forecast">Целевой вес ${TARGET_WEIGHT} кг уже достигнут.</div>`
+        : `<div class="forecast">Прогноз: до ${TARGET_WEIGHT} кг ≈ <b>${forecast.days} дн.</b> (к ${forecast.date}) при привесе ${fmt(forecast.kg)} кг/сут.</div>`)
+    : '';
 
   const intervals = buildWeighingIntervals(c);
   const sum = calcSummary(intervals);
@@ -798,6 +1045,7 @@ function openDetail(id) {
       <div class="row"><span class="k">Дата выбытия (сдачи)</span><span class="v">${fmtDate(c.exit)}</span></div>
     </div>
     ${calcHtml}
+    ${forecastHtml}
     ${summaryHtml}
 
     <div class="section-title">
@@ -834,6 +1082,17 @@ function closeWeighModal() {
   document.getElementById('weigh-modal').classList.remove('show');
   weighTargetId = null;
 }
+
+function checkWeightDrop(prevWeight, newWeight) {
+  if (prevWeight == null || newWeight == null) return true;
+  if (prevWeight <= 0) return true;
+  const drop = (prevWeight - newWeight) / prevWeight;
+  if (drop > DROP_WARN_PCT) {
+    return confirm(`Вес упал на ${Math.round(drop * 100)}% (было ${fmt(prevWeight)} кг, стало ${fmt(newWeight)} кг).\n\nСохранить?`);
+  }
+  return true;
+}
+
 function saveWeighing() {
   const date = document.getElementById('w-date').value;
   const weight = parseFloat(document.getElementById('w-weight').value);
@@ -841,17 +1100,27 @@ function saveWeighing() {
   if (isNaN(weight)) { alert('Укажите вес.'); return; }
   const c = calves.find(x => x.id === weighTargetId);
   if (!c) { closeWeighModal(); return; }
+
   c.weighings = normalizeWeighings(c);
+  const prev = c.weighings[c.weighings.length - 1];
+  if (prev && !checkWeightDrop(prev.weight, weight)) return;
+
   const existing = c.weighings.find(w => w.date === date);
   if (existing) existing.weight = weight;
   else c.weighings.push({ date, weight });
   c.weighings = normalizeWeighings(c);
   refreshLastFromWeighings(c);
   persist();
+  pushHistory('Взвешивание', `№ ${c.number}: ${fmt(weight)} кг (${fmtDate(date)})`);
   const id = c.id;
   closeWeighModal();
   openDetail(id);
 }
+
+function quickWeigh(calfId) {
+  openWeighModal(calfId);
+}
+
 function removeWeighing(calfId, date) {
   const c = calves.find(x => x.id === calfId);
   if (!c) return;
@@ -861,7 +1130,141 @@ function removeWeighing(calfId, date) {
   c.weighings = normalizeWeighings(c);
   refreshLastFromWeighings(c);
   persist();
+  pushHistory('Удаление взвешивания', `№ ${c.number}: ${fmtDate(date)}`);
   openDetail(calfId);
+}
+
+/* ---------- ПАКЕТНОЕ ВЗВЕШИВАНИЕ ---------- */
+function openBatchWeigh() {
+  const active = calves.filter(c => !c.exit);
+  if (!active.length) { alert('Нет активных телят.'); return; }
+
+  document.getElementById('batch-date').value = new Date().toISOString().slice(0, 10);
+  const listEl = document.getElementById('batch-list');
+  listEl.innerHTML = active
+    .slice()
+    .sort((a, b) => (parseFloat(a.number) || 0) - (parseFloat(b.number) || 0))
+    .map(c => `
+      <div class="batch-row">
+        <span class="bn">№ ${escapeHtml(c.number)}</span>
+        <input type="number" step="0.1" min="0" placeholder="вес" data-id="${c.id}">
+      </div>
+    `).join('');
+
+  document.getElementById('batch-modal').classList.add('show');
+}
+
+function closeBatchWeigh() {
+  document.getElementById('batch-modal').classList.remove('show');
+}
+
+function saveBatchWeigh() {
+  const date = document.getElementById('batch-date').value;
+  if (!date) { alert('Укажите дату.'); return; }
+
+  const inputs = document.querySelectorAll('#batch-list input[data-id]');
+  let updated = 0;
+  let skipped = 0;
+
+  inputs.forEach(inp => {
+    const raw = inp.value.trim();
+    if (!raw) { skipped++; return; }
+    const weight = parseFloat(raw);
+    if (isNaN(weight)) { skipped++; return; }
+
+    const c = calves.find(x => x.id === inp.dataset.id);
+    if (!c) return;
+
+    c.weighings = normalizeWeighings(c);
+    const existing = c.weighings.find(w => w.date === date);
+    if (existing) existing.weight = weight;
+    else c.weighings.push({ date, weight });
+    c.weighings = normalizeWeighings(c);
+    refreshLastFromWeighings(c);
+    updated++;
+  });
+
+  if (!updated) { alert('Не введено ни одного веса.'); return; }
+  persist();
+  pushHistory('Пакетное взвешивание', `${fmtDate(date)}: обновлено ${updated}`);
+  closeBatchWeigh();
+  renderList();
+  alert(`Обновлено: ${updated}. Пропущено: ${skipped}.`);
+}
+
+/* ---------- ОТЧЁТ ЗА ПЕРИОД ---------- */
+function openReport() {
+  const today = new Date();
+  const from = new Date(today); from.setDate(from.getDate() - 30);
+  document.getElementById('rep-from').value = from.toISOString().slice(0, 10);
+  document.getElementById('rep-to').value = today.toISOString().slice(0, 10);
+  document.getElementById('report-result').classList.remove('show');
+  document.getElementById('report-result').innerHTML = '';
+  document.getElementById('report-modal').classList.add('show');
+}
+function closeReport() {
+  document.getElementById('report-modal').classList.remove('show');
+}
+function runReport() {
+  const from = document.getElementById('rep-from').value;
+  const to = document.getElementById('rep-to').value;
+  if (!from || !to) { alert('Укажите период.'); return; }
+
+  const f = new Date(from), t = new Date(to);
+  if (isNaN(f) || isNaN(t)) { alert('Неверные даты.'); return; }
+
+  const inRange = (iso) => {
+    if (!iso) return false;
+    const d = new Date(iso);
+    return !isNaN(d) && d >= f && d <= t;
+  };
+
+  const born = calves.filter(c => inRange(c.birth)).length;
+  const exited = calves.filter(c => inRange(c.exit)).length;
+  const weighed = calves.filter(c => (c.weighings || []).some(w => inRange(w.date))).length;
+
+  const gains = calves
+    .filter(c => inRange(c.lastDate))
+    .map(c => calcGain(c))
+    .filter(g => g);
+
+  const avgGain = gains.length
+    ? gains.reduce((s, g) => s + g.kg, 0) / gains.length
+    : null;
+
+  const box = document.getElementById('report-result');
+  box.innerHTML = `
+    <div>Родилось: <b>${born}</b></div>
+    <div>Сдано (выбыло): <b>${exited}</b></div>
+    <div>Взвешивались: <b>${weighed}</b></div>
+    <div>Средний привес (по взвешенным): <b>${avgGain != null ? fmt(avgGain) + ' кг/сут' : '—'}</b></div>
+  `;
+  box.classList.add('show');
+  pushHistory('Отчёт за период', `${from} — ${to}`);
+}
+
+/* ---------- ИСТОРИЯ ИЗМЕНЕНИЙ ---------- */
+function openHistory() {
+  const log = loadHistory();
+  const el = document.getElementById('history-list');
+  if (!log.length) {
+    el.innerHTML = '<div class="history-item">Пока пусто.</div>';
+  } else {
+    el.innerHTML = log.map(item => {
+      const d = new Date(item.ts);
+      const dateTxt = isNaN(d) ? item.ts : d.toLocaleString('ru-RU');
+      return `<div class="history-item"><b>${dateTxt}</b> — ${item.action}${item.details ? ': ' + item.details : ''}</div>`;
+    }).join('');
+  }
+  document.getElementById('history-modal').classList.add('show');
+}
+function closeHistory() {
+  document.getElementById('history-modal').classList.remove('show');
+}
+function clearHistory() {
+  if (!confirm('Очистить историю изменений?')) return;
+  localStorage.removeItem(HISTORY_KEY);
+  document.getElementById('history-list').innerHTML = '<div class="history-item">Пока пусто.</div>';
 }
 
 /* ---------- ФОРМА ---------- */
@@ -960,6 +1363,7 @@ function saveCalf(e) {
   refreshLastFromWeighings(calf);
 
   persist();
+  pushHistory(id ? 'Изменение телёнка' : 'Добавлен телёнок', `№ ${number}`);
   showList();
   return false;
 }
@@ -970,6 +1374,7 @@ function removeCalf(id) {
   if (!confirm(`Удалить телёнка № ${c.number}?`)) return;
   calves = calves.filter(x => x.id !== id);
   persist();
+  pushHistory('Удалён телёнок', `№ ${c.number}`);
   showList();
 }
 
