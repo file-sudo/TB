@@ -123,6 +123,63 @@ function exportData() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function csvEscape(v) {
+  if (v == null) return '';
+  const s = String(v).replace(/"/g, '""');
+  return /[",;\n\r]/.test(s) ? `"${s}"` : s;
+}
+
+function exportCSV() {
+  const header = [
+    'Номер',
+    'Вес при рождении, кг',
+    'Дата рождения',
+    'Пол',
+    'Дата постановки',
+    'Последний вес, кг',
+    'Дата последнего взвешивания',
+    'Дата выбытия',
+    'Среднесуточный привес, кг/сут',
+    'Корм·сутки'
+  ];
+
+  const rows = calves
+    .slice()
+    .sort((a, b) => {
+      const an = parseFloat(a.number) || 0;
+      const bn = parseFloat(b.number) || 0;
+      return an - bn;
+    })
+    .map(c => {
+      const g = calcGain(c);
+      return [
+        c.number ?? '',
+        c.birthWeight ?? '',
+        fmtDate(c.birth),
+        sexLabel(c.sex),
+        fmtDate(c.arrival),
+        c.lastWeight ?? '',
+        fmtDate(c.lastDate),
+        fmtDate(c.exit),
+        g ? fmt(g.kg) : '',
+        g ? g.days : ''
+      ];
+    });
+
+  const lines = [header, ...rows].map(r => r.map(csvEscape).join(';'));
+  const csv = '\uFEFF' + lines.join('\r\n');
+
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'calves-' + new Date().toISOString().slice(0, 10) + '.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function importData(ev) {
   const file = ev.target.files && ev.target.files[0];
   if (!file) return;
@@ -152,7 +209,6 @@ function importData(ev) {
 /* ---------- ПЕРЕХОД НА ПЕЧАТЬ ---------- */
 function goPrint() {
   savePrintSettings();
-  // передаём фильтр в print.html через sessionStorage
   try {
     sessionStorage.setItem('print_filter', JSON.stringify(getActiveFilter()));
   } catch (e) {}
@@ -237,7 +293,6 @@ function isStale(c) {
   if (c.exit) return false;
   const ds = daysSinceLastWeigh(c);
   if (ds == null) {
-    // если даты взвешивания нет — смотрим от рождения
     if (!c.birth) return false;
     const b = new Date(c.birth);
     if (isNaN(b)) return false;
