@@ -1,4 +1,4 @@
-<!-- PRINT: таблица для печати и PDF (А4 альбомная), архив по месяцам, нумерация страниц -->
+<!-- PRINT: таблица для печати и PDF (А4 альбомная), архив по месяцам, фильтр по датам -->
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -180,6 +180,16 @@
       let items = list.slice();
       if (f.q) items = items.filter(c => String(c.number).toLowerCase().includes(f.q.toLowerCase()));
       if (f.sex) items = items.filter(c => c.sex === f.sex);
+
+      if (f.birthFrom) {
+        const from = new Date(f.birthFrom);
+        items = items.filter(c => c.birth && new Date(c.birth) >= from);
+      }
+      if (f.birthTo) {
+        const to = new Date(f.birthTo);
+        items = items.filter(c => c.birth && new Date(c.birth) <= to);
+      }
+
       if (!isNaN(f.weightVal)) {
         items = items.filter(c => {
           if (f.weightType === 'birth') return c.birthWeight >= f.weightVal;
@@ -253,34 +263,6 @@
       return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
     }
 
-    function splitPages(list, title, print) {
-      const totalPages = Math.ceil(list.length / ROWS_PER_PAGE);
-      const pages = [];
-      for (let i = 0; i < totalPages; i++) {
-        const chunk = list.slice(i * ROWS_PER_PAGE, (i + 1) * ROWS_PER_PAGE);
-        pages.push(`
-          <div class="print-page">
-            ${i === 0 ? `
-              <div class="sheet-sub">
-                <span>Хозяйство: ${print.farm || '—'}</span>
-                <span>Ответственный: ${print.responsible || '—'}</span>
-                <span>Дата: ${new Date().toLocaleDateString('ru-RU')}</span>
-              </div>
-            ` : `<div class="sheet-sub"><span>${title} — продолжение</span></div>`}
-            ${tableHtml(chunk)}
-            ${i === totalPages - 1 ? `
-              <div class="signature">
-                <span>Подпись ответственного: ______________________</span>
-                <span>Дата: ____________</span>
-              </div>
-            ` : ''}
-            <div class="page-footer">Стр. ${i + 1} из ${totalPages}</div>
-          </div>
-        `);
-      }
-      return pages.join('');
-    }
-
     function buildActiveSheet(list) {
       list = list.slice().sort((a, b) => {
         const an = parseFloat(a.number) || 0;
@@ -343,7 +325,6 @@
     function buildArchiveSheet(list) {
       const print = loadPrint();
 
-      // группировка по месяцу выбытия
       const groups = {};
       list.forEach(c => {
         const k = monthKey(c.exit);
@@ -373,7 +354,6 @@
         `;
       }
 
-      // собираем все строки с заголовками групп, считаем сколько будет страниц
       const blocks = [];
       keys.forEach(k => {
         const rows = groups[k].slice().sort((a, b) => {
@@ -384,14 +364,12 @@
         blocks.push({ label: monthLabel(rows[0].exit), rows });
       });
 
-      // разбиваем на страницы с учётом ROWS_PER_PAGE (упрощённо — по строкам, группы не дробим сильно)
       let pagesContent = [];
       let current = [];
       let currentCount = 0;
       let isFirstPage = true;
 
       blocks.forEach(block => {
-        // если группа не помещается — выносим на новую страницу
         if (currentCount + block.rows.length > ROWS_PER_PAGE && currentCount > 0) {
           pagesContent.push({ isFirst: isFirstPage, isLast: false, html: current.join('') });
           isFirstPage = false;
@@ -399,7 +377,6 @@
           currentCount = 0;
         }
 
-        // если группа сама больше страницы — режем её
         if (block.rows.length > ROWS_PER_PAGE) {
           for (let i = 0; i < block.rows.length; i += ROWS_PER_PAGE) {
             const chunk = block.rows.slice(i, i + ROWS_PER_PAGE);
