@@ -11,7 +11,14 @@ const COLORS = [
 ];
 
 let calves = load();
-let mode = 'live'; // live | archive
+let mode = 'live';
+
+function uid() {
+  if (window.crypto && crypto.randomUUID) {
+    try { return crypto.randomUUID(); } catch (e) {}
+  }
+  return 'id-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9);
+}
 
 function load() {
   try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
@@ -147,8 +154,6 @@ function renderList() {
   document.getElementById('st-out').textContent = out;
 
   let items = calves.slice();
-
-  // режим: журнал / архив
   if (mode === 'live') items = items.filter(c => !c.exit);
   else items = items.filter(c => !!c.exit);
 
@@ -240,8 +245,8 @@ function openDetail(id) {
     </div>
     ${calcHtml}
     <div class="actions">
-      <button class="btn btn-accent" onclick="openForm('${c.id}')">Редактировать</button>
-      <button class="btn btn-danger" onclick="removeCalf('${c.id}')">Удалить</button>
+      <button class="btn btn-accent" type="button" onclick="openForm('${c.id}')">Редактировать</button>
+      <button class="btn btn-danger" type="button" onclick="removeCalf('${c.id}')">Удалить</button>
     </div>
   `;
   screen('screen-detail');
@@ -274,28 +279,34 @@ function openForm(id) {
 }
 
 function saveCalf(e) {
-  e.preventDefault();
+  if (e && e.preventDefault) e.preventDefault();
+
   const id = document.getElementById('f-id').value;
-  const data = {
-    number: document.getElementById('f-number').value.trim(),
-    birthWeight: parseFloat(document.getElementById('f-weight').value),
-    birth: document.getElementById('f-birth').value,
-    sex: document.getElementById('f-sex').value,
-    arrival: document.getElementById('f-arrival').value,
-    lastWeight: parseFloat(document.getElementById('f-last-weight').value) || null,
-    lastDate: document.getElementById('f-last-date').value,
-    exit: document.getElementById('f-exit').value
-  };
-  if (!data.number || isNaN(data.birthWeight) || !data.birth || !data.sex) return;
+  const number = document.getElementById('f-number').value.trim();
+  const birthWeight = parseFloat(document.getElementById('f-weight').value);
+  const birth = document.getElementById('f-birth').value;
+  const sex = document.getElementById('f-sex').value;
+  const arrival = document.getElementById('f-arrival').value;
+  const lastWeight = parseFloat(document.getElementById('f-last-weight').value) || null;
+  const lastDate = document.getElementById('f-last-date').value;
+  const exit = document.getElementById('f-exit').value;
+
+  if (!number || isNaN(birthWeight) || !birth || !sex) {
+    alert('Заполните обязательные поля: номер, вес при рождении, дата рождения, пол.');
+    return false;
+  }
+
+  const data = { number, birthWeight, birth, sex, arrival, lastWeight, lastDate, exit };
 
   if (id) {
     const i = calves.findIndex(x => x.id === id);
     if (i !== -1) calves[i] = { ...calves[i], ...data };
   } else {
-    calves.push({ id: crypto.randomUUID(), ...data });
+    calves.push({ id: uid(), ...data });
   }
   persist();
   showList();
+  return false;
 }
 
 function removeCalf(id) {
@@ -317,8 +328,11 @@ function escapeHtml(s) {
 initColor();
 renderList();
 
+/* Регистрация Service Worker с обновлением */
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js')
+      .then(reg => reg.update())
+      .catch(() => {});
   });
 }
