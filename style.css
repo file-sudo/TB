@@ -277,6 +277,35 @@ body {
 }
 .form-actions { display: flex; gap: 8px; margin-top: 16px; }
 
+/* Дополнительно */
+.more {
+  margin-top: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 0 14px;
+  background: var(--card-2);
+}
+.more summary {
+  cursor: pointer;
+  padding: 14px 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.more summary::-webkit-details-marker { display: none; }
+.more summary::after {
+  content: "▾";
+  font-size: 14px;
+  transition: transform .2s;
+}
+.more[open] summary::after { transform: rotate(180deg); }
+.more[open] { padding-bottom: 14px; }
+.more .field:first-of-type { margin-top: 10px; }
+
 /* COLORS MODAL */
 .colors {
   position: fixed; inset: 0; z-index: 90;
