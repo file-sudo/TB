@@ -13,7 +13,6 @@ const COLORS = [
 let calves = load();
 let mode = 'live';
 
-/* Один раз чистим дубликаты по номеру при загрузке */
 (function dedupeOnLoad(){
   const seen = new Set();
   const cleaned = [];
@@ -330,7 +329,6 @@ function saveCalf(e) {
 
   const id = document.getElementById('f-id').value;
 
-  // Защита от дублей по номеру при создании
   if (!id) {
     const dup = calves.find(c => String(c.number).trim().toLowerCase() === number.toLowerCase());
     if (dup) {
