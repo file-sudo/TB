@@ -253,6 +253,16 @@ function openDetail(id) {
 }
 
 /* ---------- ФОРМА ---------- */
+function setSexValue(val) {
+  document.querySelectorAll('input[name="f-sex"]').forEach(r => {
+    r.checked = (r.value === val);
+  });
+}
+function getSexValue() {
+  const checked = document.querySelector('input[name="f-sex"]:checked');
+  return checked ? checked.value : '';
+}
+
 function openForm(id) {
   const form = document.getElementById('form');
   form.reset();
@@ -265,7 +275,7 @@ function openForm(id) {
     document.getElementById('f-number').value = c.number;
     document.getElementById('f-weight').value = c.birthWeight;
     document.getElementById('f-birth').value = c.birth;
-    document.getElementById('f-sex').value = c.sex;
+    setSexValue(c.sex);
     document.getElementById('f-arrival').value = c.arrival || '';
     document.getElementById('f-last-weight').value = c.lastWeight || '';
     document.getElementById('f-last-date').value = c.lastDate || '';
@@ -274,6 +284,7 @@ function openForm(id) {
     title.textContent = 'Новый телёнок';
     document.getElementById('f-id').value = '';
     document.getElementById('f-birth').value = new Date().toISOString().slice(0, 10);
+    setSexValue('');
   }
   screen('screen-form');
 }
@@ -281,12 +292,11 @@ function openForm(id) {
 /* ---------- СОХРАНЕНИЕ ---------- */
 function saveCalf(e) {
   if (e && e.preventDefault) e.preventDefault();
-  if (e && e.stopPropagation) e.stopPropagation();
 
   const number = document.getElementById('f-number').value.trim();
   const birthWeight = parseFloat(document.getElementById('f-weight').value);
   const birth = document.getElementById('f-birth').value;
-  const sex = document.getElementById('f-sex').value;
+  const sex = getSexValue();
 
   const errors = [];
   if (!number) errors.push('номер');
@@ -311,18 +321,14 @@ function saveCalf(e) {
     exit: document.getElementById('f-exit').value
   };
 
-  try {
-    if (id) {
-      const i = calves.findIndex(x => x.id === id);
-      if (i !== -1) calves[i] = { ...calves[i], ...data };
-    } else {
-      calves.push({ id: uid(), ...data });
-    }
-    persist();
-    showList();
-  } catch (err) {
-    alert('Ошибка сохранения: ' + err.message);
+  if (id) {
+    const i = calves.findIndex(x => x.id === id);
+    if (i !== -1) calves[i] = { ...calves[i], ...data };
+  } else {
+    calves.push({ id: uid(), ...data });
   }
+  persist();
+  showList();
   return false;
 }
 
@@ -345,7 +351,6 @@ function escapeHtml(s) {
 initColor();
 renderList();
 
-/* Регистрация Service Worker с обновлением */
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js')
