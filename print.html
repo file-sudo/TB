@@ -1,4 +1,4 @@
-<!-- PRINT: таблица для печати и PDF (А4 альбомная), архив по месяцам, фильтр по датам -->
+<!-- PRINT: таблица для печати и PDF (А4 альбомная), архив по месяцам -->
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -7,14 +7,10 @@
   <title>Таблица — Учёт телят</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-
     body {
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      background: #f3f4f7;
-      color: #111;
-      padding: 16px;
+      background: #f3f4f7; color: #111; padding: 16px;
     }
-
     .top {
       display: flex; align-items: center; justify-content: space-between;
       gap: 12px; max-width: 1200px; margin: 0 auto 14px;
@@ -25,18 +21,11 @@
       background: #1c1f27; color: #fff;
     }
     .btn-ghost { background: #fff; color: #111; border: 1px solid #d9dce3; }
-
     .sheets { max-width: 1200px; margin: 0 auto; display: grid; gap: 20px; }
-
     .sheet {
-      background: #fff;
-      border: 1px solid #d9dce3;
-      border-radius: 6px;
-      padding: 20px;
-      overflow-x: auto;
-      margin: 0;
+      background: #fff; border: 1px solid #d9dce3;
+      border-radius: 6px; padding: 20px; overflow-x: auto; margin: 0;
     }
-
     .sheet-title { font-size: 18px; font-weight: 800; margin-bottom: 6px; }
     .sheet-sub {
       display: flex; justify-content: space-between; gap: 12px;
@@ -47,22 +36,15 @@
       padding-top: 10px; border-top: 1px dashed #bbb;
     }
     .group-title:first-of-type { margin-top: 6px; border-top: none; padding-top: 0; }
-
     table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12px;
-      min-width: 980px;
-      table-layout: fixed;
+      width: 100%; border-collapse: collapse; font-size: 12px;
+      min-width: 980px; table-layout: fixed;
     }
     th, td {
-      border: 1px solid #111;
-      padding: 6px 8px;
-      text-align: center;
-      white-space: nowrap;
+      border: 1px solid #111; padding: 6px 8px;
+      text-align: center; white-space: nowrap;
     }
     th { background: #f0f1f4; font-weight: 700; }
-
     col.c-no     { width: 5%; }
     col.c-bw     { width: 8%; }
     col.c-birth  { width: 10%; }
@@ -73,57 +55,28 @@
     col.c-exit   { width: 10%; }
     col.c-gain   { width: 12%; }
     col.c-feed   { width: 9%; }
-
     .empty-note { text-align: center; color: #666; padding: 20px; font-size: 13px; }
-
     .signature {
-      margin-top: 14px;
-      font-size: 12px;
-      color: #222;
-      display: flex;
-      justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
+      margin-top: 14px; font-size: 12px; color: #222;
+      display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
     }
-
-    .page-footer {
-      display: none;
-      font-size: 11px;
-      color: #333;
-      text-align: right;
-      margin-top: 8px;
-    }
-
+    .page-footer { display: none; font-size: 11px; color: #333; text-align: right; margin-top: 8px; }
     @media print {
       @page { size: A4 landscape; margin: 10mm; }
-
       html, body {
         width: 100%; background: #fff; padding: 0; margin: 0;
         -webkit-print-color-adjust: exact; print-color-adjust: exact;
       }
       .top { display: none; }
       .sheets { display: block; max-width: none; width: 100%; margin: 0; }
-
-      .sheet {
-        width: 100%; border: none; border-radius: 0; padding: 0; margin: 0;
-        overflow: visible;
-      }
-
-      .print-page {
-        page-break-after: always;
-        break-after: page;
-      }
-      .print-page:last-child {
-        page-break-after: auto;
-        break-after: auto;
-      }
-
+      .sheet { width: 100%; border: none; border-radius: 0; padding: 0; margin: 0; overflow: visible; }
+      .print-page { page-break-after: always; break-after: page; }
+      .print-page:last-child { page-break-after: auto; break-after: auto; }
       table { width: 100%; min-width: 0; font-size: 10px; }
       th, td { padding: 4px 4px; white-space: normal; word-break: break-word; }
       .sheet-title { font-size: 15px; }
       .sheet-sub { font-size: 11px; }
       .group-title { font-size: 12px; }
-
       .page-footer { display: block; }
     }
   </style>
@@ -180,7 +133,6 @@
       let items = list.slice();
       if (f.q) items = items.filter(c => String(c.number).toLowerCase().includes(f.q.toLowerCase()));
       if (f.sex) items = items.filter(c => c.sex === f.sex);
-
       if (f.birthFrom) {
         const from = new Date(f.birthFrom);
         items = items.filter(c => c.birth && new Date(c.birth) >= from);
@@ -189,7 +141,6 @@
         const to = new Date(f.birthTo);
         items = items.filter(c => c.birth && new Date(c.birth) <= to);
       }
-
       if (!isNaN(f.weightVal)) {
         items = items.filter(c => {
           if (f.weightType === 'birth') return c.birthWeight >= f.weightVal;
@@ -264,14 +215,8 @@
     }
 
     function buildActiveSheet(list) {
-      list = list.slice().sort((a, b) => {
-        const an = parseFloat(a.number) || 0;
-        const bn = parseFloat(b.number) || 0;
-        return an - bn;
-      });
-
+      list = list.slice().sort((a, b) => (parseFloat(a.number) || 0) - (parseFloat(b.number) || 0));
       const print = loadPrint();
-
       if (!list.length) {
         return `
           <div class="sheet">
@@ -292,7 +237,6 @@
           </div>
         `;
       }
-
       const totalPages = Math.ceil(list.length / ROWS_PER_PAGE);
       const pagesHtml = [];
       for (let i = 0; i < totalPages; i++) {
@@ -318,20 +262,17 @@
           </div>
         `);
       }
-
       return `<div class="sheet">${pagesHtml.join('')}</div>`;
     }
 
     function buildArchiveSheet(list) {
       const print = loadPrint();
-
       const groups = {};
       list.forEach(c => {
         const k = monthKey(c.exit);
         if (!groups[k]) groups[k] = [];
         groups[k].push(c);
       });
-
       const keys = Object.keys(groups).sort();
       if (!keys.length) {
         return `
@@ -356,11 +297,7 @@
 
       const blocks = [];
       keys.forEach(k => {
-        const rows = groups[k].slice().sort((a, b) => {
-          const an = parseFloat(a.number) || 0;
-          const bn = parseFloat(b.number) || 0;
-          return an - bn;
-        });
+        const rows = groups[k].slice().sort((a, b) => (parseFloat(a.number) || 0) - (parseFloat(b.number) || 0));
         blocks.push({ label: monthLabel(rows[0].exit), rows });
       });
 
@@ -376,7 +313,6 @@
           current = [];
           currentCount = 0;
         }
-
         if (block.rows.length > ROWS_PER_PAGE) {
           for (let i = 0; i < block.rows.length; i += ROWS_PER_PAGE) {
             const chunk = block.rows.slice(i, i + ROWS_PER_PAGE);
@@ -399,9 +335,7 @@
         }
       });
 
-      if (current.length) {
-        pagesContent.push({ isFirst: isFirstPage, isLast: false, html: current.join('') });
-      }
+      if (current.length) pagesContent.push({ isFirst: isFirstPage, isLast: false, html: current.join('') });
       if (pagesContent.length) pagesContent[pagesContent.length - 1].isLast = true;
 
       const totalPages = pagesContent.length;
@@ -436,15 +370,12 @@
 
     const calves = loadCalves();
     const filter = loadFilter();
-
     let active = calves.filter(c => !c.exit);
     let archive = calves.filter(c => !!c.exit);
-
     if (filter) active = applyFilter(active, filter);
 
     document.getElementById('sheets').innerHTML =
-      buildActiveSheet(active) +
-      buildArchiveSheet(archive);
+      buildActiveSheet(active) + buildArchiveSheet(archive);
   </script>
 </body>
 </html>
