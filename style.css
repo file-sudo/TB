@@ -64,7 +64,6 @@ body {
   display: flex; align-items: center; justify-content: center;
 }
 
-/* Баннеры */
 .banner {
   position: relative;
   background: var(--accent-soft);
@@ -87,8 +86,6 @@ body {
   background: transparent; border: none; cursor: pointer;
   color: var(--muted); font-size: 15px; padding: 4px;
 }
-.demo-list { margin: 6px 0 0 18px; padding: 0; }
-.demo-list li { margin-bottom: 2px; }
 
 .hero-card {
   position: relative; border-radius: var(--radius); padding: 20px;
@@ -240,6 +237,28 @@ body {
 .calc .row .v { color: var(--accent); }
 .calc .hint { font-size: 11px; color: var(--muted); margin-top: 10px; line-height: 1.5; }
 
+.summary {
+  background: #1a1d24;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 16px;
+  margin-top: 14px;
+}
+.summary h3 { font-size: 12px; color: var(--text); font-weight: 800; letter-spacing: .3px; margin-bottom: 10px; }
+.summary-row {
+  display: flex; justify-content: space-between; gap: 12px;
+  padding: 6px 0; font-size: 13px;
+}
+.summary-row .k { color: var(--muted); }
+.summary-row .v { font-weight: 700; }
+.summary-row .v.pos { color: #3ddc84; }
+.summary-row .v.neg { color: #ff6b6b; }
+.summary-row.total {
+  border-top: 1px solid var(--line);
+  margin-top: 6px; padding-top: 10px;
+  font-size: 15px;
+}
+
 .actions { display: flex; gap: 8px; margin-top: 16px; }
 .btn {
   border: none; cursor: pointer; font: inherit; font-weight: 700;
@@ -318,7 +337,6 @@ body {
   padding: 12px; border-radius: 12px;
 }
 
-/* --- История взвешиваний --- */
 .section-title {
   font-size: 13px; font-weight: 800;
   margin: 18px 0 10px;
@@ -346,12 +364,15 @@ body {
 .weigh-item .date { font-size: 13px; color: var(--text); font-weight: 600; }
 .weigh-item .weight { font-size: 15px; font-weight: 800; color: var(--accent); }
 .weigh-item .gain { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.weigh-item .gain.neg { color: #ff6b6b; }
+.weigh-item .gain.pos { color: #3ddc84; }
+.weigh-item .gain.birth { color: var(--muted); }
+.weigh-item .feed { font-size: 11px; color: var(--muted); margin-top: 2px; }
 .weigh-del {
   background: transparent; border: none; cursor: pointer;
   color: #ff6b6b; font-size: 16px; padding: 4px 6px;
 }
 
-/* Модалка взвешивания */
 .modal {
   position: fixed; inset: 0; z-index: 95;
   background: rgba(0, 0, 0, .6);
