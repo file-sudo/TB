@@ -1,4 +1,4 @@
-<!-- INDEX: разметка приложения (журнал, карточка, форма, настройки, демо) -->
+<!-- INDEX: разметка приложения (журнал, карточка, форма, настройки, демо, пин, отчёт, пакетное взвешивание) -->
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -22,6 +22,16 @@
     <div class="splash-title">УЧЁТ ТЕЛЯТ</div>
   </div>
 
+  <!-- ПИН-экран -->
+  <div id="pin-screen" class="pin-screen hidden">
+    <div class="pin-box">
+      <h3>Введите ПИН</h3>
+      <input id="pin-input" type="password" inputmode="numeric" maxlength="4" placeholder="••••">
+      <button class="btn btn-accent" type="button" onclick="checkPin()">Войти</button>
+      <div class="pin-error" id="pin-error"></div>
+    </div>
+  </div>
+
   <div id="app" class="app hidden">
 
     <div id="screen-list" class="screen active">
@@ -31,6 +41,7 @@
           <div class="sub" id="count">Всего: 0</div>
         </div>
         <div class="top-actions">
+          <button class="gear" type="button" onclick="openBatchWeigh()" title="Пакетное взвешивание">⚖</button>
           <button class="gear" type="button" onclick="goPrint()" title="Таблица / печать">🖨</button>
           <button class="gear" type="button" onclick="openColors()">⚙</button>
         </div>
@@ -70,6 +81,12 @@
         </div>
       </div>
 
+      <!-- Сводка по группе -->
+      <div class="group-summary" id="group-summary" style="display:none">
+        <div class="gs-row"><span class="k">Средний привес бычков</span><span class="v" id="gs-male">—</span></div>
+        <div class="gs-row"><span class="k">Средний привес тёлочек</span><span class="v" id="gs-female">—</span></div>
+      </div>
+
       <div class="tabs">
         <button class="tab active" type="button" id="tab-live" onclick="setMode('live')">Журнал</button>
         <button class="tab" type="button" id="tab-archive" onclick="setMode('archive')">Архив (сданы)</button>
@@ -104,6 +121,7 @@
       </div>
 
       <div id="list" class="list"></div>
+      <div id="list-more" class="list-more"></div>
 
       <button class="fab" type="button" onclick="openForm()">+</button>
     </div>
@@ -177,6 +195,7 @@
 
   </div>
 
+  <!-- Настройки / цвета / экспорт / отчёт / история / пин -->
   <div class="colors" id="colors-modal" onclick="if(event.target===this)closeColors()">
     <div class="colors-box">
       <h3>Цвет акцента</h3>
@@ -202,15 +221,30 @@
           Импорт JSON
           <input type="file" accept="application/json" style="display:none" onchange="importData(event)">
         </label>
+        <label class="btn btn-line" style="display:flex;align-items:center;justify-content:center;cursor:pointer">
+          Импорт CSV
+          <input type="file" accept=".csv,text/csv" style="display:none" onchange="importCSV(event)">
+        </label>
+      </div>
+      <div class="filters-row" style="margin-top:8px">
+        <button class="btn btn-line" type="button" onclick="openReport()">Отчёт за период</button>
+        <button class="btn btn-line" type="button" onclick="openHistory()">История изменений</button>
       </div>
       <div class="filters-row" style="margin-top:8px">
         <button class="btn btn-line" type="button" onclick="clearDemo()">Очистить демо-данные</button>
+      </div>
+
+      <h3 style="margin-top:18px">ПИН-код</h3>
+      <div class="filters-row" style="margin-top:8px">
+        <button class="btn btn-line" type="button" onclick="setPinPrompt()">Задать ПИН</button>
+        <button class="btn btn-line" type="button" onclick="clearPin()">Убрать ПИН</button>
       </div>
 
       <button class="colors-close" type="button" onclick="closeColors()">Готово</button>
     </div>
   </div>
 
+  <!-- Модалка нового взвешивания (карточка) -->
   <div class="modal" id="weigh-modal" onclick="if(event.target===this)closeWeighModal()">
     <div class="modal-box">
       <h3>Новое взвешивание</h3>
@@ -225,6 +259,56 @@
       <div class="modal-actions">
         <button class="btn btn-accent" type="button" onclick="saveWeighing()">Сохранить</button>
         <button class="btn btn-line" type="button" onclick="closeWeighModal()">Отмена</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Пакетное взвешивание -->
+  <div class="modal" id="batch-modal" onclick="if(event.target===this)closeBatchWeigh()">
+    <div class="modal-box" style="max-width:420px">
+      <h3>Пакетное взвешивание</h3>
+      <div class="field">
+        <label>Дата взвешивания</label>
+        <input type="date" id="batch-date">
+      </div>
+      <div id="batch-list" class="batch-list"></div>
+      <div class="modal-actions">
+        <button class="btn btn-accent" type="button" onclick="saveBatchWeigh()">Сохранить</button>
+        <button class="btn btn-line" type="button" onclick="closeBatchWeigh()">Отмена</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Отчёт за период -->
+  <div class="modal" id="report-modal" onclick="if(event.target===this)closeReport()">
+    <div class="modal-box" style="max-width:380px">
+      <h3>Отчёт за период</h3>
+      <div class="filters-row">
+        <div class="field">
+          <label>От</label>
+          <input type="date" id="rep-from">
+        </div>
+        <div class="field">
+          <label>До</label>
+          <input type="date" id="rep-to">
+        </div>
+      </div>
+      <button class="btn btn-accent" type="button" onclick="runReport()">Построить</button>
+      <div id="report-result" class="report-result"></div>
+      <div class="modal-actions">
+        <button class="btn btn-line" type="button" onclick="closeReport()">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- История изменений -->
+  <div class="modal" id="history-modal" onclick="if(event.target===this)closeHistory()">
+    <div class="modal-box" style="max-width:380px">
+      <h3>История изменений</h3>
+      <div id="history-list" class="history-list"></div>
+      <div class="modal-actions">
+        <button class="btn btn-line" type="button" onclick="clearHistory()">Очистить историю</button>
+        <button class="btn btn-line" type="button" onclick="closeHistory()">Закрыть</button>
       </div>
     </div>
   </div>
