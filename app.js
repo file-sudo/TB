@@ -172,7 +172,6 @@ function renderList() {
     });
   }
 
-  // Ручная сортировка по номеру: ближайшие к введённому числу
   if (!isNaN(numSort)) {
     items.sort((a, b) => {
       const an = parseFloat(a.number) || 0;
