@@ -657,6 +657,50 @@ function buildChartSvg(c) {
   `;
 }
 
+/* ---------- ИНТЕРВАЛЬНЫЕ РАСЧЁТЫ ---------- */
+function buildWeighingIntervals(c) {
+  const list = (c.weighings || [])
+    .filter(w => w.date && w.weight != null && !isNaN(w.weight))
+    .slice()
+    .sort((a, b) => (a.date < b.date ? -1 : 1));
+
+  let prev = null;
+  return list.map(w => {
+    const isBirth = w.date === c.birth;
+    let delta = null;
+    let days = null;
+
+    if (!isBirth) {
+      if (prev) {
+        delta = Number(w.weight) - Number(prev.weight);
+        const d1 = new Date(prev.date), d2 = new Date(w.date);
+        days = Math.round((d2 - d1) / 86400000) + 1;
+      } else {
+        // первый после рождения
+        if (c.birth) {
+          delta = Number(w.weight) - Number(c.birthWeight);
+          const d1 = new Date(c.birth), d2 = new Date(w.date);
+          days = Math.round((d2 - d1) / 86400000) + 1;
+        }
+      }
+    }
+
+    const item = { date: w.date, weight: Number(w.weight), isBirth, delta, days };
+    prev = w;
+    return item;
+  });
+}
+
+function calcSummary(list) {
+  let plus = 0, minus = 0;
+  list.forEach(it => {
+    if (it.isBirth || it.delta == null) return;
+    if (it.delta >= 0) plus += it.delta;
+    else minus += it.delta;
+  });
+  return { plus, minus, total: plus + minus };
+}
+
 /* ---------- КАРТОЧКА ---------- */
 function openDetail(id) {
   currentDetailId = id;
@@ -678,23 +722,62 @@ function openDetail(id) {
       <div class="hint">Заполните вес и дату последнего взвешивания, чтобы рассчитать привес.</div>
     </div>`;
 
-  const weighingsHtml = (c.weighings || [])
+  const intervals = buildWeighingIntervals(c);
+  const sum = calcSummary(intervals);
+
+  const summaryHtml = intervals.length > 1 ? `
+    <div class="summary">
+      <h3>СУММАРНЫЙ ПРИРОСТ</h3>
+      <div class="summary-row">
+        <span class="k">Плюсы</span>
+        <span class="v pos">+${fmt(sum.plus)} кг</span>
+      </div>
+      <div class="summary-row">
+        <span class="k">Минусы</span>
+        <span class="v neg">${fmt(sum.minus)} кг</span>
+      </div>
+      <div class="summary-row total">
+        <span class="k">Итого</span>
+        <span class="v">${sum.total >= 0 ? '+' : ''}${fmt(sum.total)} кг</span>
+      </div>
+    </div>
+  ` : '';
+
+  const weighingsHtml = intervals
     .slice()
-    .sort((a, b) => (b.date > a.date ? 1 : -1))
-    .map(w => {
-      const birthW = Number(c.birthWeight) || 0;
-      const diff = Number(w.weight) - birthW;
-      const diffTxt = diff >= 0 ? `+${fmt(diff)} кг от рождения` : `${fmt(diff)} кг от рождения`;
-      const isBirth = w.date === c.birth;
+    .reverse()
+    .map(it => {
+      if (it.isBirth) {
+        return `
+          <div class="weigh-item">
+            <div>
+              <div class="date">${fmtDate(it.date)} · рождение</div>
+              <div class="gain birth">вес при рождении</div>
+            </div>
+            <span class="weight">${fmt(it.weight)} кг</span>
+          </div>
+        `;
+      }
+
+      let deltaHtml = '';
+      if (it.delta != null) {
+        const cls = it.delta >= 0 ? 'pos' : 'neg';
+        const sign = it.delta >= 0 ? '+' : '';
+        deltaHtml = `<div class="gain ${cls}">${sign}${fmt(it.delta)} кг к предыдущему</div>`;
+      }
+
+      const feedHtml = it.days != null ? `<div class="feed">корм·сутки: ${it.days}</div>` : '';
+
       return `
         <div class="weigh-item">
           <div>
-            <div class="date">${fmtDate(w.date)}${isBirth ? ' · рождение' : ''}</div>
-            <div class="gain">${isBirth ? 'вес при рождении' : diffTxt}</div>
+            <div class="date">${fmtDate(it.date)}</div>
+            ${deltaHtml}
+            ${feedHtml}
           </div>
           <div style="display:flex;align-items:center;gap:8px">
-            <span class="weight">${fmt(w.weight)} кг</span>
-            ${isBirth ? '' : `<button class="weigh-del" type="button" title="Удалить" onclick="removeWeighing('${c.id}','${w.date}')">✕</button>`}
+            <span class="weight">${fmt(it.weight)} кг</span>
+            <button class="weigh-del" type="button" title="Удалить" onclick="removeWeighing('${c.id}','${it.date}')">✕</button>
           </div>
         </div>
       `;
@@ -717,6 +800,7 @@ function openDetail(id) {
       <div class="row"><span class="k">Дата выбытия (сдачи)</span><span class="v">${fmtDate(c.exit)}</span></div>
     </div>
     ${calcHtml}
+    ${summaryHtml}
 
     <div class="section-title">
       <span>ИСТОРИЯ ВЗВЕШИВАНИЙ</span>
