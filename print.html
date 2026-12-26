@@ -1,4 +1,4 @@
-<!-- PRINT: отдельная страница таблицы для печати и сохранения в PDF (А4 альбомная) -->
+<!-- PRINT: таблица для печати и PDF (А4 альбомная) + нумерация страниц -->
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -58,7 +58,6 @@
     }
     th { background: #f0f1f4; font-weight: 700; }
 
-    /* Авто-ширины столбцов */
     col.c-no     { width: 5%; }
     col.c-bw     { width: 8%; }
     col.c-birth  { width: 10%; }
@@ -82,6 +81,14 @@
       flex-wrap: wrap;
     }
 
+    .page-footer {
+      display: none;
+      font-size: 11px;
+      color: #333;
+      text-align: right;
+      margin-top: 8px;
+    }
+
     /* ПЕЧАТЬ: А4 альбомная */
     @media print {
       @page { size: A4 landscape; margin: 10mm; }
@@ -92,15 +99,27 @@
       }
       .top { display: none; }
       .sheets { display: block; max-width: none; width: 100%; margin: 0; }
+
       .sheet {
         width: 100%; border: none; border-radius: 0; padding: 0; margin: 0;
-        page-break-after: always; break-after: page; overflow: visible;
+        overflow: visible;
       }
-      .sheet:last-child { page-break-after: auto; break-after: auto; }
+
+      .print-page {
+        page-break-after: always;
+        break-after: page;
+      }
+      .print-page:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+
       table { width: 100%; min-width: 0; font-size: 10px; }
       th, td { padding: 4px 4px; white-space: normal; word-break: break-word; }
       .sheet-title { font-size: 15px; }
       .sheet-sub { font-size: 11px; }
+
+      .page-footer { display: block; }
     }
   </style>
 </head>
@@ -116,6 +135,7 @@
   <script>
     const STORAGE_KEY = 'calves_v4';
     const PRINT_KEY = 'calves_print';
+    const ROWS_PER_PAGE = 18;
 
     function loadCalves() {
       try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
@@ -169,14 +189,8 @@
       return items;
     }
 
-    function buildSheet(title, list) {
-      list = list.slice().sort((a, b) => {
-        const an = parseFloat(a.number) || 0;
-        const bn = parseFloat(b.number) || 0;
-        return an - bn;
-      });
-
-      const rows = list.map(c => {
+    function buildRows(list) {
+      return list.map(c => {
         const g = calcGain(c);
         return `
           <tr>
@@ -193,55 +207,93 @@
           </tr>
         `;
       }).join('');
+    }
+
+    function tableHtml(list) {
+      return `
+        <table>
+          <colgroup>
+            <col class="c-no"><col class="c-bw"><col class="c-birth"><col class="c-sex"><col class="c-arr">
+            <col class="c-lw"><col class="c-ld"><col class="c-exit"><col class="c-gain"><col class="c-feed">
+          </colgroup>
+          <thead>
+            <tr>
+              <th>№</th>
+              <th>Вес при рожд., кг</th>
+              <th>Дата рождения</th>
+              <th>Пол</th>
+              <th>Дата постановки</th>
+              <th>Последний вес, кг</th>
+              <th>Дата посл. взвеш.</th>
+              <th>Дата выбытия</th>
+              <th>Ср. сут. привес, кг/сут</th>
+              <th>Корм·сутки</th>
+            </tr>
+          </thead>
+          <tbody>${buildRows(list)}</tbody>
+        </table>
+      `;
+    }
+
+    function buildSheet(title, list) {
+      list = list.slice().sort((a, b) => {
+        const an = parseFloat(a.number) || 0;
+        const bn = parseFloat(b.number) || 0;
+        return an - bn;
+      });
 
       const print = loadPrint();
       const today = new Date().toLocaleDateString('ru-RU');
 
-      return `
-        <div class="sheet">
-          <div class="sheet-title">${title}</div>
-          <div class="sheet-sub">
-            <span>Хозяйство: ${print.farm || '—'}</span>
-            <span>Ответственный: ${print.responsible || '—'}</span>
-            <span>Дата: ${today}</span>
+      if (!list.length) {
+        return `
+          <div class="sheet">
+            <div class="print-page">
+              <div class="sheet-title">${title}</div>
+              <div class="sheet-sub">
+                <span>Хозяйство: ${print.farm || '—'}</span>
+                <span>Ответственный: ${print.responsible || '—'}</span>
+                <span>Дата: ${today}</span>
+              </div>
+              <div class="empty-note">Записей нет</div>
+              <div class="signature">
+                <span>Подпись ответственного: ______________________</span>
+                <span>Дата: ____________</span>
+              </div>
+              <div class="page-footer">Стр. 1 из 1</div>
+            </div>
           </div>
-          ${list.length ? `
-            <table>
-              <colgroup>
-                <col class="c-no">
-                <col class="c-bw">
-                <col class="c-birth">
-                <col class="c-sex">
-                <col class="c-arr">
-                <col class="c-lw">
-                <col class="c-ld">
-                <col class="c-exit">
-                <col class="c-gain">
-                <col class="c-feed">
-              </colgroup>
-              <thead>
-                <tr>
-                  <th>№</th>
-                  <th>Вес при рожд., кг</th>
-                  <th>Дата рождения</th>
-                  <th>Пол</th>
-                  <th>Дата постановки</th>
-                  <th>Последний вес, кг</th>
-                  <th>Дата посл. взвеш.</th>
-                  <th>Дата выбытия</th>
-                  <th>Ср. сут. привес, кг/сут</th>
-                  <th>Корм·сутки</th>
-                </tr>
-              </thead>
-              <tbody>${rows}</tbody>
-            </table>
-          ` : `<div class="empty-note">Записей нет</div>`}
-          <div class="signature">
-            <span>Подпись ответственного: ______________________</span>
-            <span>Дата: ____________</span>
+        `;
+      }
+
+      const totalPages = Math.ceil(list.length / ROWS_PER_PAGE);
+      let pages = [];
+
+      for (let i = 0; i < totalPages; i++) {
+        const chunk = list.slice(i * ROWS_PER_PAGE, (i + 1) * ROWS_PER_PAGE);
+        pages.push(`
+          <div class="print-page">
+            ${i === 0 ? `
+              <div class="sheet-title">${title}</div>
+              <div class="sheet-sub">
+                <span>Хозяйство: ${print.farm || '—'}</span>
+                <span>Ответственный: ${print.responsible || '—'}</span>
+                <span>Дата: ${today}</span>
+              </div>
+            ` : `<div class="sheet-sub"><span>${title} — продолжение</span><span>Стр. ${i + 1} из ${totalPages}</span></div>`}
+            ${tableHtml(chunk)}
+            ${i === totalPages - 1 ? `
+              <div class="signature">
+                <span>Подпись ответственного: ______________________</span>
+                <span>Дата: ____________</span>
+              </div>
+            ` : ''}
+            <div class="page-footer">Стр. ${i + 1} из ${totalPages}</div>
           </div>
-        </div>
-      `;
+        `);
+      }
+
+      return `<div class="sheet">${pages.join('')}</div>`;
     }
 
     function printNow() {
@@ -255,10 +307,7 @@
     let active = calves.filter(c => !c.exit);
     let archive = calves.filter(c => !!c.exit);
 
-    if (filter) {
-      active = applyFilter(active, filter);
-      // архив печатаем как есть
-    }
+    if (filter) active = applyFilter(active, filter);
 
     document.getElementById('sheets').innerHTML =
       buildSheet('Журнал (активные)', active) +
