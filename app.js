@@ -1,3 +1,4 @@
+// APP: логика приложения — данные, расчёт, экраны, печать, экспорт/импорт
 const STORAGE_KEY = 'calves_v4';
 const COLOR_KEY = 'calves_color';
 const PRINT_KEY = 'calves_print';
@@ -10,6 +11,8 @@ const COLORS = [
   { name: 'Синий',      val: '#4d7cff' },
   { name: 'Фиолетовый', val: '#9b5cff' }
 ];
+
+const STALE_DAYS = 30;
 
 let calves = load();
 let mode = 'live';
@@ -102,10 +105,68 @@ function closeColors() {
   document.getElementById('colors-modal').classList.remove('show');
 }
 
+/* ---------- ЭКСПОРТ / ИМПОРТ ---------- */
+function exportData() {
+  const payload = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    calves
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'calves-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function importData(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      const list = Array.isArray(parsed) ? parsed : parsed.calves;
+      if (!Array.isArray(list)) {
+        alert('Файл не похож на резервную копию.');
+        return;
+      }
+      if (!confirm(`Загрузить ${list.length} записей? Текущие данные будут заменены.`)) return;
+      calves = list;
+      persist();
+      renderList();
+      alert('Данные загружены.');
+    } catch (err) {
+      alert('Не удалось прочитать файл: ' + err.message);
+    } finally {
+      ev.target.value = '';
+    }
+  };
+  reader.readAsText(file);
+}
+
 /* ---------- ПЕРЕХОД НА ПЕЧАТЬ ---------- */
 function goPrint() {
   savePrintSettings();
+  // передаём фильтр в print.html через sessionStorage
+  try {
+    sessionStorage.setItem('print_filter', JSON.stringify(getActiveFilter()));
+  } catch (e) {}
   window.location.href = 'print.html';
+}
+
+function getActiveFilter() {
+  return {
+    q: (document.getElementById('search').value || '').trim(),
+    sex: document.getElementById('f-sex').value,
+    weightType: document.getElementById('f-weight-type').value,
+    weightVal: parseFloat(document.getElementById('f-weight-val').value),
+    numSort: parseFloat(document.getElementById('f-num-sort').value)
+  };
 }
 
 /* ---------- SPLASH ---------- */
@@ -164,6 +225,25 @@ function calcGain(c) {
   if (days <= 0) return null;
   const gain = c.lastWeight - c.birthWeight;
   return { gain, days, kg: gain / days };
+}
+
+function daysSinceLastWeigh(c) {
+  if (!c.lastDate) return null;
+  const d = new Date(c.lastDate);
+  if (isNaN(d)) return null;
+  return Math.round((Date.now() - d.getTime()) / 86400000);
+}
+function isStale(c) {
+  if (c.exit) return false;
+  const ds = daysSinceLastWeigh(c);
+  if (ds == null) {
+    // если даты взвешивания нет — смотрим от рождения
+    if (!c.birth) return false;
+    const b = new Date(c.birth);
+    if (isNaN(b)) return false;
+    return Math.round((Date.now() - b.getTime()) / 86400000) > STALE_DAYS;
+  }
+  return ds > STALE_DAYS;
 }
 
 /* ---------- РЕЖИМ ---------- */
@@ -244,8 +324,9 @@ function renderList() {
   list.innerHTML = items.map(c => {
     const g = calcGain(c);
     const isOut = !!c.exit;
+    const stale = !isOut && isStale(c);
     return `
-      <div class="item" onclick="openDetail('${c.id}')">
+      <div class="item ${stale ? 'stale' : ''}" onclick="openDetail('${c.id}')">
         <div class="avatar ${c.sex === 'female' ? 'f' : ''} ${isOut ? 'out' : ''}">${escapeHtml(c.number).slice(0, 3)}</div>
         <div class="info">
           <div class="num">№ ${escapeHtml(c.number)}</div>
@@ -253,8 +334,10 @@ function renderList() {
         </div>
         ${isOut
           ? `<span class="status">сдан ${fmtDate(c.exit)}</span>`
-          : (g ? `<span class="pill">${fmt(g.kg)} кг/сут</span>`
-                : `<span class="pill zero">нет данных</span>`)}
+          : (stale
+              ? `<span class="stale-tag">давно не взвеш.</span>`
+              : (g ? `<span class="pill">${fmt(g.kg)} кг/сут</span>`
+                   : `<span class="pill zero">нет данных</span>`))}
       </div>
     `;
   }).join('');

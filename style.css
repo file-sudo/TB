@@ -1,3 +1,5 @@
+/* STYLE: общие стили приложения (тёмная тема, карточки, форма, печать-модалки) */
+
 :root {
   --accent: #ff4d4d;
   --accent-soft: rgba(255, 77, 77, .14);
@@ -376,4 +378,19 @@ body {
   width: 100%; margin-top: 18px; border: none; cursor: pointer;
   background: var(--accent); color: #fff; font: inherit; font-weight: 700;
   padding: 12px; border-radius: 12px;
+}
+
+/* Подсветка «давно не взвешивали» */
+.item.stale {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent-soft), 0 0 18px rgba(255, 77, 77, .15);
+}
+.stale-tag {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--accent);
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  white-space: nowrap;
 }

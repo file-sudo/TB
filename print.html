@@ -1,3 +1,4 @@
+<!-- PRINT: отдельная страница таблицы для печати и сохранения в PDF (А4 альбомная) -->
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -36,9 +37,7 @@
       margin: 0;
     }
 
-    .sheet-title {
-      font-size: 18px; font-weight: 800; margin-bottom: 6px;
-    }
+    .sheet-title { font-size: 18px; font-weight: 800; margin-bottom: 6px; }
     .sheet-sub {
       display: flex; justify-content: space-between; gap: 12px;
       font-size: 13px; color: #333; margin-bottom: 12px; flex-wrap: wrap;
@@ -49,6 +48,7 @@
       border-collapse: collapse;
       font-size: 12px;
       min-width: 980px;
+      table-layout: fixed;
     }
     th, td {
       border: 1px solid #111;
@@ -57,9 +57,29 @@
       white-space: nowrap;
     }
     th { background: #f0f1f4; font-weight: 700; }
-    .empty-note {
-      text-align: center; color: #666; padding: 20px;
-      font-size: 13px;
+
+    /* Авто-ширины столбцов */
+    col.c-no     { width: 5%; }
+    col.c-bw     { width: 8%; }
+    col.c-birth  { width: 10%; }
+    col.c-sex    { width: 7%; }
+    col.c-arr    { width: 10%; }
+    col.c-lw     { width: 8%; }
+    col.c-ld     { width: 11%; }
+    col.c-exit   { width: 10%; }
+    col.c-gain   { width: 12%; }
+    col.c-feed   { width: 9%; }
+
+    .empty-note { text-align: center; color: #666; padding: 20px; font-size: 13px; }
+
+    .signature {
+      margin-top: 14px;
+      font-size: 12px;
+      color: #222;
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
     }
 
     /* ПЕЧАТЬ: А4 альбомная */
@@ -67,52 +87,18 @@
       @page { size: A4 landscape; margin: 10mm; }
 
       html, body {
-        width: 100%;
-        background: #fff;
-        padding: 0;
-        margin: 0;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
+        width: 100%; background: #fff; padding: 0; margin: 0;
+        -webkit-print-color-adjust: exact; print-color-adjust: exact;
       }
-
       .top { display: none; }
-
-      .sheets {
-        display: block;
-        max-width: none;
-        width: 100%;
-        margin: 0;
-      }
-
+      .sheets { display: block; max-width: none; width: 100%; margin: 0; }
       .sheet {
-        width: 100%;
-        border: none;
-        border-radius: 0;
-        padding: 0;
-        margin: 0;
-        page-break-after: always;
-        break-after: page;
-        overflow: visible;
+        width: 100%; border: none; border-radius: 0; padding: 0; margin: 0;
+        page-break-after: always; break-after: page; overflow: visible;
       }
-
-      .sheet:last-child {
-        page-break-after: auto;
-        break-after: auto;
-      }
-
-      table {
-        width: 100%;
-        min-width: 0;
-        table-layout: fixed;
-        font-size: 10px;
-      }
-
-      th, td {
-        padding: 4px 4px;
-        white-space: normal;
-        word-break: break-word;
-      }
-
+      .sheet:last-child { page-break-after: auto; break-after: auto; }
+      table { width: 100%; min-width: 0; font-size: 10px; }
+      th, td { padding: 4px 4px; white-space: normal; word-break: break-word; }
       .sheet-title { font-size: 15px; }
       .sheet-sub { font-size: 11px; }
     }
@@ -139,6 +125,10 @@
       try { return JSON.parse(localStorage.getItem(PRINT_KEY)) || { farm: '', responsible: '' }; }
       catch (e) { return { farm: '', responsible: '' }; }
     }
+    function loadFilter() {
+      try { return JSON.parse(sessionStorage.getItem('print_filter')) || null; }
+      catch (e) { return null; }
+    }
 
     function fmtDate(iso) {
       if (!iso) return '';
@@ -150,7 +140,6 @@
       if (!isFinite(n)) return '';
       return (Math.round(n * 10 ** digits) / 10 ** digits).toFixed(digits).replace('.', ',');
     }
-
     function calcGain(c) {
       if (!c.birth || !c.lastWeight || !c.lastDate) return null;
       const b = new Date(c.birth), l = new Date(c.lastDate);
@@ -159,6 +148,25 @@
       if (days <= 0) return null;
       const gain = c.lastWeight - c.birthWeight;
       return { gain, days, kg: gain / days };
+    }
+
+    function applyFilter(list, f) {
+      if (!f) return list;
+      let items = list.slice();
+      if (f.q) items = items.filter(c => String(c.number).toLowerCase().includes(f.q.toLowerCase()));
+      if (f.sex) items = items.filter(c => c.sex === f.sex);
+      if (!isNaN(f.weightVal)) {
+        items = items.filter(c => {
+          if (f.weightType === 'birth') return c.birthWeight >= f.weightVal;
+          if (f.weightType === 'last') return c.lastWeight != null && c.lastWeight >= f.weightVal;
+          if (f.weightType === 'gain') {
+            const g = calcGain(c);
+            return g && g.kg >= f.weightVal;
+          }
+          return true;
+        });
+      }
+      return items;
     }
 
     function buildSheet(title, list) {
@@ -199,6 +207,18 @@
           </div>
           ${list.length ? `
             <table>
+              <colgroup>
+                <col class="c-no">
+                <col class="c-bw">
+                <col class="c-birth">
+                <col class="c-sex">
+                <col class="c-arr">
+                <col class="c-lw">
+                <col class="c-ld">
+                <col class="c-exit">
+                <col class="c-gain">
+                <col class="c-feed">
+              </colgroup>
               <thead>
                 <tr>
                   <th>№</th>
@@ -216,6 +236,10 @@
               <tbody>${rows}</tbody>
             </table>
           ` : `<div class="empty-note">Записей нет</div>`}
+          <div class="signature">
+            <span>Подпись ответственного: ______________________</span>
+            <span>Дата: ____________</span>
+          </div>
         </div>
       `;
     }
@@ -226,8 +250,15 @@
     }
 
     const calves = loadCalves();
-    const active = calves.filter(c => !c.exit);
-    const archive = calves.filter(c => !!c.exit);
+    const filter = loadFilter();
+
+    let active = calves.filter(c => !c.exit);
+    let archive = calves.filter(c => !!c.exit);
+
+    if (filter) {
+      active = applyFilter(active, filter);
+      // архив печатаем как есть
+    }
 
     document.getElementById('sheets').innerHTML =
       buildSheet('Журнал (активные)', active) +

@@ -1,3 +1,4 @@
+<!-- INDEX: основная разметка приложения (экраны, форма, настройки) -->
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -171,6 +172,15 @@
       <div class="field" style="margin-bottom:0">
         <label>Ответственный</label>
         <input id="responsible" placeholder="Фамилия И.О.">
+      </div>
+
+      <h3 style="margin-top:18px">Данные</h3>
+      <div class="filters-row" style="margin-top:8px">
+        <button class="btn btn-line" type="button" onclick="exportData()">Экспорт JSON</button>
+        <label class="btn btn-line" style="display:flex;align-items:center;justify-content:center;cursor:pointer">
+          Импорт
+          <input type="file" accept="application/json" style="display:none" onchange="importData(event)">
+        </label>
       </div>
 
       <button class="colors-close" type="button" onclick="closeColors()">Готово</button>
