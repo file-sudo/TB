@@ -328,7 +328,6 @@ function escapeHtml(s) {
 initColor();
 renderList();
 
-/* Регистрация Service Worker с обновлением */
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js')
