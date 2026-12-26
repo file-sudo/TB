@@ -209,7 +209,7 @@ body {
   .fab { right: 20px; }
 }
 
-/* BACK BUTTON (исправлено: без белого фона) */
+/* BACK BUTTON */
 .back {
   display: inline-flex;
   align-items: center;
