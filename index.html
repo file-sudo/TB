@@ -66,11 +66,7 @@
           <input id="search" placeholder="Поиск по номеру..." oninput="renderList()">
         </div>
         <div class="filters-row">
-          <select id="f-sort" onchange="renderList()">
-            <option value="none">Сортировка</option>
-            <option value="asc">Номер ↑</option>
-            <option value="desc">Номер ↓</option>
-          </select>
+          <input id="f-num-sort" type="number" placeholder="Сортировать от №" oninput="renderList()">
           <select id="f-sex" onchange="renderList()">
             <option value="">Пол: все</option>
             <option value="male">Бычки</option>
@@ -119,7 +115,7 @@
           <input id="f-birth" type="date" required>
         </div>
 
-        <!-- Пол: радиокнопки вместо select -->
+        <!-- Пол: радиокнопки -->
         <div class="field">
           <label>Пол *</label>
           <div class="radio-row" id="f-sex">
