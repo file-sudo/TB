@@ -1,9 +1,321 @@
+const STORAGE_KEY = 'calves_v4';
+const COLOR_KEY = 'calves_color';
+const COLORS = [
+  { name: 'Красный',    val: '#ff4d4d' },
+  { name: 'Оранжевый',  val: '#ff8a3d' },
+  { name: 'Жёлтый',     val: '#ffc93d' },
+  { name: 'Зелёный',    val: '#3ddc84' },
+  { name: 'Голубой',    val: '#3dc9ff' },
+  { name: 'Синий',      val: '#4d7cff' },
+  { name: 'Фиолетовый', val: '#9b5cff' }
+];
+
+let calves = load();
+let mode = 'live'; // live | archive
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+  catch (e) { return []; }
+}
+function persist() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(calves));
+}
+
+/* ---------- ЦВЕТ ---------- */
+function hexToRgb(hex) {
+  const h = hex.replace('#', '');
+  const n = parseInt(h, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function applyColor(hex) {
+  const [r, g, b] = hexToRgb(hex);
+  document.documentElement.style.setProperty('--accent', hex);
+  document.documentElement.style.setProperty('--accent-soft', `rgba(${r},${g},${b},0.14)`);
+  localStorage.setItem(COLOR_KEY, hex);
+}
+function initColor() {
+  const saved = localStorage.getItem(COLOR_KEY) || COLORS[0].val;
+  applyColor(saved);
+  const box = document.getElementById('swatches');
+  box.innerHTML = COLORS.map(c => `
+    <div class="swatch ${c.val === saved ? 'active' : ''}" style="background:${c.val}"
+         title="${c.name}" onclick="pickColor('${c.val}', this)"></div>
+  `).join('');
+}
+function pickColor(hex, el) {
+  applyColor(hex);
+  document.querySelectorAll('.swatch').forEach(s => s.classList.remove('active'));
+  el.classList.add('active');
+}
+function openColors() { initColor(); document.getElementById('colors-modal').classList.add('show'); }
+function closeColors() { document.getElementById('colors-modal').classList.remove('show'); }
+
+/* ---------- SPLASH ---------- */
 function hideSplash() {
   const splash = document.getElementById('splash');
   if (!splash) return;
   splash.classList.add('hide');
-  setTimeout(() => splash.remove(), 600);
+  setTimeout(() => {
+    splash.remove();
+    document.getElementById('app').classList.remove('hidden');
+  }, 600);
 }
+
+/* ---------- ЭКРАНЫ ---------- */
+function screen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+function showList() { renderList(); screen('screen-list'); }
+
+/* ---------- УТИЛИТЫ ---------- */
+function calcAge(birth) {
+  const b = new Date(birth), now = new Date();
+  if (isNaN(b)) return '';
+  let m = (now.getFullYear() - b.getFullYear()) * 12 + (now.getMonth() - b.getMonth());
+  if (now.getDate() < b.getDate()) m--;
+  if (m < 0) return 'ещё не родился';
+  if (m < 1) {
+    const d = Math.floor((now - b) / 86400000);
+    return d + ' дн.';
+  }
+  const y = Math.floor(m / 12), rm = m % 12;
+  let out = '';
+  if (y) out += y + ' г. ';
+  if (rm) out += rm + ' мес.';
+  return out.trim() || m + ' мес.';
+}
+function sexLabel(s) { return s === 'male' ? 'Бычок' : 'Тёлочка'; }
+function fmtDate(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return isNaN(d) ? iso : d.toLocaleDateString('ru-RU');
+}
+function fmt(n, digits = 2) {
+  if (!isFinite(n)) return '—';
+  return (Math.round(n * 10 ** digits) / 10 ** digits).toFixed(digits).replace('.', ',');
+}
+
+/* ---------- РАСЧЁТ ---------- */
+function calcGain(c) {
+  if (!c.birth || !c.lastWeight || !c.lastDate) return null;
+  const b = new Date(c.birth), l = new Date(c.lastDate);
+  if (isNaN(b) || isNaN(l)) return null;
+  const days = Math.round((l - b) / 86400000) + 1;
+  if (days <= 0) return null;
+  const gain = c.lastWeight - c.birthWeight;
+  return { gain, days, kg: gain / days };
+}
+
+/* ---------- РЕЖИМ ---------- */
+function setMode(m) {
+  mode = m;
+  document.getElementById('tab-live').classList.toggle('active', m === 'live');
+  document.getElementById('tab-archive').classList.toggle('active', m === 'archive');
+  renderList();
+}
+
+/* ---------- ФИЛЬТРЫ ---------- */
+function resetFilters() {
+  document.getElementById('f-sort').value = 'none';
+  document.getElementById('f-sex').value = '';
+  document.getElementById('f-weight-type').value = 'birth';
+  document.getElementById('f-weight-val').value = '';
+  document.getElementById('search').value = '';
+  renderList();
+}
+
+/* ---------- СПИСОК ---------- */
+function renderList() {
+  const q = (document.getElementById('search').value || '').toLowerCase().trim();
+  const sort = document.getElementById('f-sort').value;
+  const sex = document.getElementById('f-sex').value;
+  const wType = document.getElementById('f-weight-type').value;
+  const wVal = parseFloat(document.getElementById('f-weight-val').value);
+
+  const total = calves.length;
+  const active = calves.filter(c => !c.exit).length;
+  const male = calves.filter(c => c.sex === 'male' && !c.exit).length;
+  const female = calves.filter(c => c.sex === 'female' && !c.exit).length;
+  const out = calves.filter(c => c.exit).length;
+
+  document.getElementById('count').textContent = `Всего: ${total}`;
+  document.getElementById('st-active').textContent = active;
+  document.getElementById('st-male').textContent = male;
+  document.getElementById('st-female').textContent = female;
+  document.getElementById('st-out').textContent = out;
+
+  let items = calves.slice();
+
+  // режим: журнал / архив
+  if (mode === 'live') items = items.filter(c => !c.exit);
+  else items = items.filter(c => !!c.exit);
+
+  if (q) items = items.filter(c => c.number.toLowerCase().includes(q));
+  if (sex) items = items.filter(c => c.sex === sex);
+
+  if (!isNaN(wVal)) {
+    items = items.filter(c => {
+      if (wType === 'birth') return c.birthWeight >= wVal;
+      if (wType === 'last') return c.lastWeight != null && c.lastWeight >= wVal;
+      if (wType === 'gain') {
+        const g = calcGain(c);
+        return g && g.kg >= wVal;
+      }
+      return true;
+    });
+  }
+
+  if (sort === 'asc') {
+    items.sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true, sensitivity: 'base' }));
+  } else if (sort === 'desc') {
+    items.sort((a, b) => b.number.localeCompare(a.number, undefined, { numeric: true, sensitivity: 'base' }));
+  } else {
+    items.sort((a, b) => new Date(b.birth) - new Date(a.birth));
+  }
+
+  const list = document.getElementById('list');
+  if (!items.length) {
+    list.innerHTML = `<div class="empty">${mode === 'live'
+      ? 'В журнале пока никого нет.<br>Нажмите «+», чтобы добавить.'
+      : 'Архив пуст.'}</div>`;
+    return;
+  }
+
+  list.innerHTML = items.map(c => {
+    const g = calcGain(c);
+    const isOut = !!c.exit;
+    return `
+      <div class="item" onclick="openDetail('${c.id}')">
+        <div class="avatar ${c.sex === 'female' ? 'f' : ''} ${isOut ? 'out' : ''}">${escapeHtml(c.number).slice(0, 3)}</div>
+        <div class="info">
+          <div class="num">№ ${escapeHtml(c.number)}</div>
+          <div class="meta">${sexLabel(c.sex)} · род. ${fmtDate(c.birth)} · ${c.birthWeight} кг</div>
+        </div>
+        ${isOut
+          ? `<span class="status">сдан ${fmtDate(c.exit)}</span>`
+          : (g ? `<span class="pill">${fmt(g.kg)} кг/сут</span>`
+                : `<span class="pill zero">нет данных</span>`)}
+      </div>
+    `;
+  }).join('');
+}
+
+/* ---------- КАРТОЧКА ---------- */
+function openDetail(id) {
+  const c = calves.find(x => x.id === id);
+  if (!c) return;
+  const g = calcGain(c);
+  const calcHtml = g ? `
+    <div class="calc">
+      <h3>СРЕДНЕСУТОЧНЫЙ ПРИВЕС</h3>
+      <div class="row"><span class="k">Привес</span><span class="v">${fmt(g.gain)} кг</span></div>
+      <div class="row"><span class="k">Дней (включительно)</span><span class="v">${g.days}</span></div>
+      <div class="row"><span class="k">Среднесуточный</span><span class="v">${fmt(g.kg)} кг/сут</span></div>
+      <div class="hint">Привес = вес последнего взвешивания − вес при рождении<br>Дней = дата взвешивания − дата рождения + 1</div>
+    </div>` : `
+    <div class="calc">
+      <h3>СРЕДНЕСУТОЧНЫЙ ПРИВЕС</h3>
+      <div class="hint">Заполните вес и дату последнего взвешивания, чтобы рассчитать привес.</div>
+    </div>`;
+
+  document.getElementById('detail').innerHTML = `
+    <div class="detail-head">
+      <div class="avatar ${c.sex === 'female' ? 'f' : ''}">${escapeHtml(c.number).slice(0, 3)}</div>
+      <div>
+        <h2>№ ${escapeHtml(c.number)}</h2>
+        <div class="age">${calcAge(c.birth)} · ${sexLabel(c.sex)}</div>
+      </div>
+    </div>
+    <div class="rows">
+      <div class="row"><span class="k">Номер животного</span><span class="v">${escapeHtml(c.number)}</span></div>
+      <div class="row"><span class="k">Вес при рождении</span><span class="v">${c.birthWeight} кг</span></div>
+      <div class="row"><span class="k">Дата рождения</span><span class="v">${fmtDate(c.birth)}</span></div>
+      <div class="row"><span class="k">Пол</span><span class="v">${sexLabel(c.sex)}</span></div>
+      <div class="row"><span class="k">Дата постановки</span><span class="v">${fmtDate(c.arrival)}</span></div>
+      <div class="row"><span class="k">Вес последнего взвешивания</span><span class="v">${c.lastWeight ? c.lastWeight + ' кг' : '—'}</span></div>
+      <div class="row"><span class="k">Дата последнего взвешивания</span><span class="v">${fmtDate(c.lastDate)}</span></div>
+      <div class="row"><span class="k">Дата выбытия (сдачи)</span><span class="v">${fmtDate(c.exit)}</span></div>
+    </div>
+    ${calcHtml}
+    <div class="actions">
+      <button class="btn btn-accent" onclick="openForm('${c.id}')">Редактировать</button>
+      <button class="btn btn-danger" onclick="removeCalf('${c.id}')">Удалить</button>
+    </div>
+  `;
+  screen('screen-detail');
+}
+
+/* ---------- ФОРМА ---------- */
+function openForm(id) {
+  const form = document.getElementById('form');
+  form.reset();
+  const title = document.getElementById('form-title');
+  if (id) {
+    const c = calves.find(x => x.id === id);
+    if (!c) return;
+    title.textContent = 'Редактирование';
+    document.getElementById('f-id').value = c.id;
+    document.getElementById('f-number').value = c.number;
+    document.getElementById('f-weight').value = c.birthWeight;
+    document.getElementById('f-birth').value = c.birth;
+    document.getElementById('f-sex').value = c.sex;
+    document.getElementById('f-arrival').value = c.arrival || '';
+    document.getElementById('f-last-weight').value = c.lastWeight || '';
+    document.getElementById('f-last-date').value = c.lastDate || '';
+    document.getElementById('f-exit').value = c.exit || '';
+  } else {
+    title.textContent = 'Новый телёнок';
+    document.getElementById('f-id').value = '';
+    document.getElementById('f-birth').value = new Date().toISOString().slice(0, 10);
+  }
+  screen('screen-form');
+}
+
+function saveCalf(e) {
+  e.preventDefault();
+  const id = document.getElementById('f-id').value;
+  const data = {
+    number: document.getElementById('f-number').value.trim(),
+    birthWeight: parseFloat(document.getElementById('f-weight').value),
+    birth: document.getElementById('f-birth').value,
+    sex: document.getElementById('f-sex').value,
+    arrival: document.getElementById('f-arrival').value,
+    lastWeight: parseFloat(document.getElementById('f-last-weight').value) || null,
+    lastDate: document.getElementById('f-last-date').value,
+    exit: document.getElementById('f-exit').value
+  };
+  if (!data.number || isNaN(data.birthWeight) || !data.birth || !data.sex) return;
+
+  if (id) {
+    const i = calves.findIndex(x => x.id === id);
+    if (i !== -1) calves[i] = { ...calves[i], ...data };
+  } else {
+    calves.push({ id: crypto.randomUUID(), ...data });
+  }
+  persist();
+  showList();
+}
+
+function removeCalf(id) {
+  const c = calves.find(x => x.id === id);
+  if (!c) return;
+  if (!confirm(`Удалить телёнка № ${c.number}?`)) return;
+  calves = calves.filter(x => x.id !== id);
+  persist();
+  showList();
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, m => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[m]));
+}
+
+/* ---------- СТАРТ ---------- */
+initColor();
+renderList();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
