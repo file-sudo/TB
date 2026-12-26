@@ -29,7 +29,10 @@
           <div class="hi">Журнал</div>
           <div class="sub" id="count">Всего: 0</div>
         </div>
-        <button class="gear" type="button" onclick="openColors()">⚙</button>
+        <div class="top-actions">
+          <button class="gear" type="button" onclick="goPrint()" title="Таблица / печать">🖨</button>
+          <button class="gear" type="button" onclick="openColors()">⚙</button>
+        </div>
       </div>
 
       <div class="hero-card">
@@ -159,6 +162,17 @@
     <div class="colors-box">
       <h3>Цвет акцента</h3>
       <div class="swatches" id="swatches"></div>
+
+      <h3 style="margin-top:18px">Печать</h3>
+      <div class="field" style="margin-bottom:10px">
+        <label>Наименование хозяйства</label>
+        <input id="farm-name" placeholder="Например, КФХ «Заря»">
+      </div>
+      <div class="field" style="margin-bottom:0">
+        <label>Ответственный</label>
+        <input id="responsible" placeholder="Фамилия И.О.">
+      </div>
+
       <button class="colors-close" type="button" onclick="closeColors()">Готово</button>
     </div>
   </div>
