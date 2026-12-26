@@ -1,4 +1,4 @@
-<!-- INDEX: разметка приложения (журнал, карточка, форма, настройки) -->
+<!-- INDEX: разметка приложения (журнал, карточка, форма, настройки, демо) -->
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -36,6 +36,25 @@
         </div>
       </div>
 
+      <!-- Баннер: давно не взвешивали -->
+      <div class="banner" id="stale-banner" style="display:none">
+        <span id="stale-banner-text"></span>
+        <button class="banner-close" type="button" onclick="hideStaleBanner()">✕</button>
+      </div>
+
+      <!-- Демо-баннер -->
+      <div class="banner demo" id="demo-banner" style="display:none">
+        <div>
+          <b>Демо-режим.</b> Загружены примеры телят.<br>
+          Чтобы начать со своими данными, очистите демо:
+          <ul class="demo-list">
+            <li>свайп сверху вниз (обновление страницы) — сбросит демо,</li>
+            <li>или шестерёнка ⚙ → «Очистить демо-данные».</li>
+          </ul>
+        </div>
+        <button class="banner-close" type="button" onclick="hideDemoBanner()">✕</button>
+      </div>
+
       <div class="hero-card">
         <div class="hero-glow"></div>
         <div class="hero-label">АКТИВНЫЕ</div>
@@ -64,10 +83,10 @@
       <div class="filters">
         <div class="search">
           <span>🔍</span>
-          <input id="search" placeholder="Поиск по номеру..." oninput="renderList()">
+          <input id="search" placeholder="Поиск по номеру..." oninput="debouncedRender()">
         </div>
         <div class="filters-row">
-          <input id="f-num-sort" type="number" placeholder="Сортировать от №" oninput="renderList()">
+          <input id="f-num-sort" type="number" placeholder="Сортировать от №" oninput="debouncedRender()">
           <select id="f-sex" onchange="renderList()">
             <option value="">Пол: все</option>
             <option value="male">Бычки</option>
@@ -80,11 +99,11 @@
             <option value="last">Последний вес</option>
             <option value="gain">Среднесуточный</option>
           </select>
-          <input id="f-weight-val" type="number" step="0.01" min="0" placeholder="от, кг" oninput="renderList()">
+          <input id="f-weight-val" type="number" step="0.01" min="0" placeholder="от, кг" oninput="debouncedRender()">
         </div>
         <div class="filters-row">
-          <input id="f-birth-from" type="date" oninput="renderList()">
-          <input id="f-birth-to" type="date" oninput="renderList()">
+          <input id="f-birth-from" type="date" oninput="debouncedRender()">
+          <input id="f-birth-to" type="date" oninput="debouncedRender()">
         </div>
         <button class="reset-btn" type="button" onclick="resetFilters()">Сбросить фильтры</button>
       </div>
@@ -189,12 +208,15 @@
           <input type="file" accept="application/json" style="display:none" onchange="importData(event)">
         </label>
       </div>
+      <div class="filters-row" style="margin-top:8px">
+        <button class="btn btn-line" type="button" onclick="clearDemo()">Очистить демо-данные</button>
+      </div>
 
       <button class="colors-close" type="button" onclick="closeColors()">Готово</button>
     </div>
   </div>
 
-  <!-- Мини-модалка нового взвешивания -->
+  <!-- Модалка нового взвешивания -->
   <div class="modal" id="weigh-modal" onclick="if(event.target===this)closeWeighModal()">
     <div class="modal-box">
       <h3>Новое взвешивание</h3>
