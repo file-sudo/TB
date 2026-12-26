@@ -1,5 +1,5 @@
 // SW: service worker — кэширование и оффлайн-режим
-const CACHE_NAME = 'calves-cache-v16';
+const CACHE_NAME = 'calves-cache-v17';
 const ASSETS = [
   './',
   './index.html',
