@@ -329,3 +329,45 @@ body {
   background: var(--accent); color: #fff; font: inherit; font-weight: 700;
   padding: 12px; border-radius: 12px;
 }
+
+/* Радиокнопки пола */
+.radio-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.radio-pill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 10px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: var(--card-2);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+  transition: .15s;
+}
+.radio-pill input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.radio-pill:has(input:checked),
+.radio-pill input:checked + span {
+  border-color: var(--accent);
+}
+.radio-pill input:checked ~ span {
+  color: var(--accent);
+}
+.radio-pill:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
