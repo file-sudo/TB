@@ -3,6 +3,7 @@ const STORAGE_KEY = 'calves_v4';
 const COLOR_KEY = 'calves_color';
 const PRINT_KEY = 'calves_print';
 const DEMO_KEY = 'calves_demo_done';
+const DEMO_OFFERED_KEY = 'calves_demo_offered';
 const STALE_BANNER_KEY = 'calves_stale_hidden';
 
 const COLORS = [
@@ -224,14 +225,20 @@ function importData(ev) {
 }
 
 /* ---------- ДЕМО-ДАННЫЕ ---------- */
-function hasDemo() {
+function hasDemoActive() {
   return localStorage.getItem(DEMO_KEY) === '1';
 }
-function markDemo() {
+function markDemoActive() {
   localStorage.setItem(DEMO_KEY, '1');
 }
-function unmarkDemo() {
+function unmarkDemoActive() {
   localStorage.removeItem(DEMO_KEY);
+}
+function isDemoOffered() {
+  return localStorage.getItem(DEMO_OFFERED_KEY) === '1';
+}
+function markDemoOffered() {
+  localStorage.setItem(DEMO_OFFERED_KEY, '1');
 }
 
 function createDemoData() {
@@ -258,7 +265,6 @@ function createDemoData() {
     { number: '106', sex: 'female', daysAgoBirth: 15,  birthWeight: 27, weigh: [
       { offset: 0, weight: 27 }, { offset: 15, weight: 38 }
     ]},
-    // с давним последним взвешиванием (для баннера и подсветки)
     { number: '107', sex: 'male',   daysAgoBirth: 95,  birthWeight: 29, weigh: [
       { offset: 0, weight: 29 }, { offset: 30, weight: 50 }, { offset: 55, weight: 68 }
     ]},
@@ -276,7 +282,7 @@ function createDemoData() {
   const iso = (d) => d.toISOString().slice(0, 10);
   const dateAgo = (days) => { const d = new Date(today); d.setDate(d.getDate() - days); return d; };
 
-  const list = demo.map((d, i) => {
+  const list = demo.map((d) => {
     const birth = dateAgo(d.daysAgoBirth);
     const weighings = d.weigh.map(w => ({
       date: iso(dateAgo(d.daysAgoBirth - w.offset)),
@@ -305,29 +311,35 @@ function createDemoData() {
 }
 
 function clearDemo() {
-  if (!hasDemo() && !calves.length) return;
+  if (!hasDemoActive() && !calves.length) return;
   if (!confirm('Очистить демо-данные? Все демо-записи будут удалены.')) return;
   calves = [];
   persist();
-  unmarkDemo();
+  unmarkDemoActive();
   document.getElementById('demo-banner').style.display = 'none';
   renderList();
 }
 
 function initDemoFlow() {
-  if (!hasDemo() && calves.length === 0) {
+  if (hasDemoActive()) {
+    document.getElementById('demo-banner').style.display = 'block';
+    return;
+  }
+
+  if (isDemoOffered()) return;
+
+  if (calves.length === 0) {
     const banner = document.getElementById('demo-banner');
     banner.style.display = 'block';
-    // предложить создать демо через 500 мс
+
     setTimeout(() => {
       if (confirm('Создать демо-данные для демонстрации (5–10 телят с разными показателями)?\n\nОчистить демо можно свайпом вниз (обновление страницы) или шестерёнкой → «Очистить демо-данные».')) {
         createDemoData();
-        markDemo();
+        markDemoActive();
         banner.style.display = 'block';
       }
+      markDemoOffered();
     }, 500);
-  } else if (hasDemo()) {
-    document.getElementById('demo-banner').style.display = 'block';
   }
 }
 
@@ -355,7 +367,6 @@ function hideSplash() {
   if (!splash) return;
   splash.classList.add('hide');
 
-  // чтобы «Назад» не возвращал к splash
   try {
     history.replaceState({ screen: 'app' }, '');
     history.pushState({ screen: 'app' }, '');
@@ -500,7 +511,6 @@ function renderList() {
   document.getElementById('st-female').textContent = female;
   document.getElementById('st-out').textContent = out;
 
-  // кэш расчётов на один рендер
   const gainCache = new Map();
   const getGain = (c) => {
     if (!gainCache.has(c.id)) gainCache.set(c.id, calcGain(c));
@@ -883,11 +893,9 @@ function escapeHtml(s) {
   }[m]));
 }
 
-/* ---------- ОБРАБОТКА «НАЗАД» (чтобы не возвращало на splash) ---------- */
-window.addEventListener('popstate', (e) => {
-  // если пользователь нажал системную «Назад», остаёмся в приложении
+/* ---------- «НАЗАД» НЕ ВОЗВРАЩАЕТ НА SPLASH ---------- */
+window.addEventListener('popstate', () => {
   if (document.getElementById('screen-list').classList.contains('active')) {
-    // не даём браузеру уйти назад за пределы приложения
     try { history.pushState({ screen: 'app' }, ''); } catch (err) {}
   } else {
     showList();
