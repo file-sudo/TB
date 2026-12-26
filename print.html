@@ -1,1 +1,192 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Таблица — Учёт телят</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #f3f4f7;
+      color: #111;
+      padding: 16px;
+    }
+
+    .top {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; max-width: 1200px; margin: 0 auto 14px;
+    }
+    .btn {
+      border: none; cursor: pointer; font: inherit; font-weight: 700;
+      padding: 10px 16px; border-radius: 12px;
+      background: #1c1f27; color: #fff;
+    }
+    .btn-ghost { background: #fff; color: #111; border: 1px solid #d9dce3; }
+
+    .sheets { max-width: 1200px; margin: 0 auto; display: grid; gap: 20px; }
+
+    .sheet {
+      background: #fff;
+      border: 1px solid #d9dce3;
+      border-radius: 6px;
+      padding: 20px;
+      overflow-x: auto;
+    }
+
+    .sheet-title {
+      font-size: 18px; font-weight: 800; margin-bottom: 6px;
+    }
+    .sheet-sub {
+      display: flex; justify-content: space-between; gap: 12px;
+      font-size: 13px; color: #333; margin-bottom: 12px; flex-wrap: wrap;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      min-width: 980px;
+    }
+    th, td {
+      border: 1px solid #111;
+      padding: 6px 8px;
+      text-align: center;
+      white-space: nowrap;
+    }
+    th { background: #f0f1f4; font-weight: 700; }
+    .empty-note {
+      text-align: center; color: #666; padding: 20px;
+      font-size: 13px;
+    }
+
+    /* ПЕЧАТЬ: А4 альбомная */
+    @media print {
+      @page { size: A4 landscape; margin: 10mm; }
+      body { background: #fff; padding: 0; }
+      .top { display: none; }
+      .sheets { max-width: none; gap: 0; }
+      .sheet {
+        border: none; border-radius: 0; padding: 0;
+        page-break-after: always;
+        overflow: visible;
+      }
+      .sheet:last-child { page-break-after: auto; }
+      table { min-width: 0; width: 100%; font-size: 10px; }
+      th, td { padding: 4px 5px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="top">
+    <button class="btn btn-ghost" type="button" onclick="location.href='index.html'">← Назад</button>
+    <button class="btn" type="button" onclick="window.print()">Печать / PDF</button>
+  </div>
+
+  <div class="sheets" id="sheets"></div>
+
+  <script>
+    const STORAGE_KEY = 'calves_v4';
+    const PRINT_KEY = 'calves_print';
+
+    function loadCalves() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+      catch (e) { return []; }
+    }
+    function loadPrint() {
+      try { return JSON.parse(localStorage.getItem(PRINT_KEY)) || { farm: '', responsible: '' }; }
+      catch (e) { return { farm: '', responsible: '' }; }
+    }
+
+    function fmtDate(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      return isNaN(d) ? iso : d.toLocaleDateString('ru-RU');
+    }
+    function sexLabel(s) { return s === 'male' ? 'Бычок' : 'Тёлочка'; }
+    function fmt(n, digits = 2) {
+      if (!isFinite(n)) return '';
+      return (Math.round(n * 10 ** digits) / 10 ** digits).toFixed(digits).replace('.', ',');
+    }
+
+    function calcGain(c) {
+      if (!c.birth || !c.lastWeight || !c.lastDate) return null;
+      const b = new Date(c.birth), l = new Date(c.lastDate);
+      if (isNaN(b) || isNaN(l)) return null;
+      const days = Math.round((l - b) / 86400000) + 1;
+      if (days <= 0) return null;
+      const gain = c.lastWeight - c.birthWeight;
+      return { gain, days, kg: gain / days };
+    }
+
+    function buildSheet(title, list) {
+      list = list.slice().sort((a, b) => {
+        const an = parseFloat(a.number) || 0;
+        const bn = parseFloat(b.number) || 0;
+        return an - bn;
+      });
+
+      const rows = list.map(c => {
+        const g = calcGain(c);
+        return `
+          <tr>
+            <td>${c.number ?? ''}</td>
+            <td>${c.birthWeight ?? ''}</td>
+            <td>${fmtDate(c.birth)}</td>
+            <td>${sexLabel(c.sex)}</td>
+            <td>${fmtDate(c.arrival)}</td>
+            <td>${c.lastWeight ?? ''}</td>
+            <td>${fmtDate(c.lastDate)}</td>
+            <td>${fmtDate(c.exit)}</td>
+            <td>${g ? fmt(g.kg) : ''}</td>
+            <td>${g ? g.days : ''}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const print = loadPrint();
+      const today = new Date().toLocaleDateString('ru-RU');
+
+      return `
+        <div class="sheet">
+          <div class="sheet-title">${title}</div>
+          <div class="sheet-sub">
+            <span>Хозяйство: ${print.farm || '—'}</span>
+            <span>Ответственный: ${print.responsible || '—'}</span>
+            <span>Дата: ${today}</span>
+          </div>
+          ${list.length ? `
+            <table>
+              <thead>
+                <tr>
+                  <th>№</th>
+                  <th>Вес при рожд., кг</th>
+                  <th>Дата рождения</th>
+                  <th>Пол</th>
+                  <th>Дата постановки</th>
+                  <th>Последний вес, кг</th>
+                  <th>Дата посл. взвеш.</th>
+                  <th>Дата выбытия</th>
+                  <th>Ср. сут. привес, кг/сут</th>
+                  <th>Корм·сутки</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          ` : `<div class="empty-note">Записей нет</div>`}
+        </div>
+      `;
+    }
+
+    const calves = loadCalves();
+    const active = calves.filter(c => !c.exit);
+    const archive = calves.filter(c => !!c.exit);
+
+    document.getElementById('sheets').innerHTML =
+      buildSheet('Журнал (активные)', active) +
+      buildSheet('Архив (сданы)', archive);
+  </script>
+</body>
+</html>
