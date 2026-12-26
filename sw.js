@@ -1,9 +1,10 @@
-const CACHE_NAME = 'calves-cache-v10';
+const CACHE_NAME = 'calves-cache-v11';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
   './app.js',
+  './print.html',
   './splash.jpg',
   './icon-192.png',
   './icon-512.png',
