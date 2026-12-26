@@ -24,12 +24,13 @@ const COLORS = [
 const STALE_DAYS = 30;
 const DROP_WARN_PCT = 0.30;
 const LIST_CHUNK = 100;
-const TARGET_WEIGHT = 400;
+const DEFAULT_TARGET_WEIGHT = 400;
 
 let calves = load();
 let mode = 'live';
 let currentDetailId = null;
 let weighTargetId = null;
+let quickWeighMode = false;
 let renderTimer = null;
 let listChunk = LIST_CHUNK;
 
@@ -146,24 +147,37 @@ function pickColor(hex, el) {
   el.classList.add('active');
 }
 
-/* ---------- НАСТРОЙКИ ПЕЧАТИ ---------- */
+/* ---------- НАСТРОЙКИ ПЕЧАТИ / ЦЕЛЕВОЙ ВЕС ---------- */
 function loadPrintSettings() {
-  try { return JSON.parse(localStorage.getItem(PRINT_KEY)) || { farm: '', responsible: '' }; }
-  catch (e) { return { farm: '', responsible: '' }; }
+  try {
+    return JSON.parse(localStorage.getItem(PRINT_KEY)) ||
+      { farm: '', responsible: '', targetWeight: DEFAULT_TARGET_WEIGHT };
+  } catch (e) {
+    return { farm: '', responsible: '', targetWeight: DEFAULT_TARGET_WEIGHT };
+  }
 }
 function savePrintSettings() {
   const farm = document.getElementById('farm-name').value.trim();
   const responsible = document.getElementById('responsible').value.trim();
-  localStorage.setItem(PRINT_KEY, JSON.stringify({ farm, responsible }));
+  const tw = parseFloat(document.getElementById('target-weight').value) || DEFAULT_TARGET_WEIGHT;
+  localStorage.setItem(PRINT_KEY, JSON.stringify({ farm, responsible, targetWeight: tw }));
+}
+function getTargetWeight() {
+  const s = loadPrintSettings();
+  const tw = Number(s.targetWeight);
+  return (isFinite(tw) && tw > 0) ? tw : DEFAULT_TARGET_WEIGHT;
 }
 function initPrintSettings() {
   const s = loadPrintSettings();
   const farmEl = document.getElementById('farm-name');
   const respEl = document.getElementById('responsible');
+  const twEl = document.getElementById('target-weight');
   if (farmEl) farmEl.value = s.farm || '';
   if (respEl) respEl.value = s.responsible || '';
+  if (twEl) twEl.value = s.targetWeight || DEFAULT_TARGET_WEIGHT;
   farmEl.addEventListener('input', savePrintSettings);
   respEl.addEventListener('input', savePrintSettings);
+  twEl.addEventListener('input', savePrintSettings);
 }
 
 function openColors() {
@@ -314,7 +328,6 @@ function importCSV(ev) {
       }
 
       let added = 0, updated = 0;
-      const imported = [];
 
       for (let i = 1; i < lines.length; i++) {
         const cols = parseCSVLine(lines[i], sep);
@@ -326,15 +339,16 @@ function importCSV(ev) {
         if (isNaN(birthWeight) || !birth) continue;
 
         const sexRaw = (cols[idx.sex] || '').trim().toLowerCase();
-        const sex = sexRaw.startsWith('быч') || sexRaw === 'male' || sexRaw === 'м' ? 'male'
-                  : sexRaw.startsWith('тёл') || sexRaw.startsWith('тел') || sexRaw === 'female' || sexRaw === 'ж' ? 'female'
-                  : '';
+        let sex = '';
+        if (sexRaw.startsWith('быч') || sexRaw === 'male' || sexRaw === 'м') sex = 'male';
+        else if (sexRaw.startsWith('тёл') || sexRaw.startsWith('тел') || sexRaw === 'female' || sexRaw === 'ж') sex = 'female';
+        if (!sex) continue; // без пола пропускаем
 
         const data = {
           number,
           birthWeight,
           birth,
-          sex: sex || 'male',
+          sex,
           arrival: idx.arrival >= 0 ? dateFromRu(cols[idx.arrival]) : '',
           exit: idx.exit >= 0 ? dateFromRu(cols[idx.exit]) : ''
         };
@@ -363,7 +377,6 @@ function importCSV(ev) {
         }
         calf.weighings = normalizeWeighings(calf);
         refreshLastFromWeighings(calf);
-        imported.push(calf.number);
       }
 
       persist();
@@ -516,9 +529,9 @@ function hideSplash() {
   if (!splash) return;
   splash.classList.add('hide');
 
+  // Заменяем состояние истории, чтобы «Назад» не возвращал на splash
   try {
     history.replaceState({ screen: 'app' }, '');
-    history.pushState({ screen: 'app' }, '');
   } catch (e) {}
 
   setTimeout(() => {
@@ -541,7 +554,6 @@ function showApp() {
     renderList();
     initDemoFlow();
     initStaleBanner();
-    renderGroupSummary();
   });
 }
 
@@ -635,13 +647,14 @@ function isStale(c) {
 /* ---------- ПРОГНОЗ ВЕСА ---------- */
 function buildForecast(c) {
   const g = calcGain(c);
+  const target = getTargetWeight();
   if (!g || g.kg <= 0) return null;
-  if (c.lastWeight >= TARGET_WEIGHT) return { reached: true };
-  const remaining = TARGET_WEIGHT - c.lastWeight;
+  if (c.lastWeight >= target) return { reached: true, target };
+  const remaining = target - c.lastWeight;
   const days = Math.ceil(remaining / g.kg);
   const date = new Date();
   date.setDate(date.getDate() + days);
-  return { days, date: date.toLocaleDateString('ru-RU'), kg: g.kg };
+  return { days, date: date.toLocaleDateString('ru-RU'), kg: g.kg, target };
 }
 
 /* ---------- БАННЕР «давно не взвеш.» ---------- */
@@ -692,6 +705,10 @@ function setMode(m) {
   mode = m;
   document.getElementById('tab-live').classList.toggle('active', m === 'live');
   document.getElementById('tab-archive').classList.toggle('active', m === 'archive');
+  listChunk = LIST_CHUNK;
+  renderList();
+}
+function onFilterChange() {
   listChunk = LIST_CHUNK;
   renderList();
 }
@@ -963,8 +980,8 @@ function openDetail(id) {
 
   const forecastHtml = forecast
     ? (forecast.reached
-        ? `<div class="forecast">Целевой вес ${TARGET_WEIGHT} кг уже достигнут.</div>`
-        : `<div class="forecast">Прогноз: до ${TARGET_WEIGHT} кг ≈ <b>${forecast.days} дн.</b> (к ${forecast.date}) при привесе ${fmt(forecast.kg)} кг/сут.</div>`)
+        ? `<div class="forecast">Целевой вес ${forecast.target} кг уже достигнут.</div>`
+        : `<div class="forecast">Прогноз: до ${forecast.target} кг ≈ <b>${forecast.days} дн.</b> (к ${forecast.date}) при привесе ${fmt(forecast.kg)} кг/сут.</div>`)
     : '';
 
   const intervals = buildWeighingIntervals(c);
@@ -1068,8 +1085,9 @@ function openDetail(id) {
 }
 
 /* ---------- ВЗВЕШИВАНИЯ ---------- */
-function openWeighModal(calfId) {
+function openWeighModal(calfId, quick = false) {
   weighTargetId = calfId;
+  quickWeighMode = quick;
   const c = calves.find(x => x.id === calfId);
   if (!c) return;
   const lastDate = c.lastDate ? new Date(c.lastDate) : new Date();
@@ -1081,6 +1099,7 @@ function openWeighModal(calfId) {
 function closeWeighModal() {
   document.getElementById('weigh-modal').classList.remove('show');
   weighTargetId = null;
+  quickWeighMode = false;
 }
 
 function checkWeightDrop(prevWeight, newWeight) {
@@ -1112,13 +1131,20 @@ function saveWeighing() {
   refreshLastFromWeighings(c);
   persist();
   pushHistory('Взвешивание', `№ ${c.number}: ${fmt(weight)} кг (${fmtDate(date)})`);
+
   const id = c.id;
+  const wasQuick = quickWeighMode;
   closeWeighModal();
-  openDetail(id);
+
+  if (wasQuick) {
+    renderList();
+  } else {
+    openDetail(id);
+  }
 }
 
 function quickWeigh(calfId) {
-  openWeighModal(calfId);
+  openWeighModal(calfId, true);
 }
 
 function removeWeighing(calfId, date) {
@@ -1163,7 +1189,7 @@ function saveBatchWeigh() {
   if (!date) { alert('Укажите дату.'); return; }
 
   const inputs = document.querySelectorAll('#batch-list input[data-id]');
-  let updated = 0;
+  const pending = [];
   let skipped = 0;
 
   inputs.forEach(inp => {
@@ -1171,10 +1197,32 @@ function saveBatchWeigh() {
     if (!raw) { skipped++; return; }
     const weight = parseFloat(raw);
     if (isNaN(weight)) { skipped++; return; }
-
     const c = calves.find(x => x.id === inp.dataset.id);
     if (!c) return;
+    pending.push({ c, weight });
+  });
 
+  if (!pending.length) { alert('Не введено ни одного веса.'); return; }
+
+  // Проверка резкого падения веса для всех сразу
+  const drops = [];
+  pending.forEach(({ c, weight }) => {
+    const wNorm = normalizeWeighings(c);
+    const prev = wNorm[wNorm.length - 1];
+    if (prev && prev.weight > 0) {
+      const drop = (prev.weight - weight) / prev.weight;
+      if (drop > DROP_WARN_PCT) {
+        drops.push(`№ ${c.number}: ${fmt(prev.weight)} → ${fmt(weight)} кг (−${Math.round(drop * 100)}%)`);
+      }
+    }
+  });
+
+  if (drops.length) {
+    if (!confirm('Резкое падение веса у:\n' + drops.join('\n') + '\n\nСохранить всё равно?')) return;
+  }
+
+  let updated = 0;
+  pending.forEach(({ c, weight }) => {
     c.weighings = normalizeWeighings(c);
     const existing = c.weighings.find(w => w.date === date);
     if (existing) existing.weight = weight;
@@ -1184,7 +1232,6 @@ function saveBatchWeigh() {
     updated++;
   });
 
-  if (!updated) { alert('Не введено ни одного веса.'); return; }
   persist();
   pushHistory('Пакетное взвешивание', `${fmtDate(date)}: обновлено ${updated}`);
   closeBatchWeigh();
