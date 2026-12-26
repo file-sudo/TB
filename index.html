@@ -177,8 +177,11 @@
       <h3 style="margin-top:18px">Данные</h3>
       <div class="filters-row" style="margin-top:8px">
         <button class="btn btn-line" type="button" onclick="exportData()">Экспорт JSON</button>
+        <button class="btn btn-line" type="button" onclick="exportCSV()">Экспорт CSV</button>
+      </div>
+      <div class="filters-row" style="margin-top:8px">
         <label class="btn btn-line" style="display:flex;align-items:center;justify-content:center;cursor:pointer">
-          Импорт
+          Импорт JSON
           <input type="file" accept="application/json" style="display:none" onchange="importData(event)">
         </label>
       </div>
