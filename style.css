@@ -17,8 +17,10 @@ body {
   z-index: 50;
   background: #070708 url("splash.jpg") center / cover no-repeat;
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
+  gap: 18px;
   transition: opacity .5s;
   overflow: hidden;
 }
@@ -28,25 +30,9 @@ body {
   pointer-events: none;
 }
 
-.splash-title {
-  position: absolute;
-  bottom: 7%;
-  left: 0;
-  right: 0;
-  text-align: center;
-  color: #fff;
-  font-size: 18px;
-  font-weight: 800;
-  letter-spacing: .2px;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, .6);
-}
-
 .splash-arrow {
-  position: absolute;
-  bottom: 14%;
-  right: 12%;
-  width: 58px;
-  height: 58px;
+  width: 72px;
+  height: 72px;
   border-radius: 50%;
   border: none;
   cursor: pointer;
@@ -55,12 +41,12 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 34px;
+  font-size: 42px;
   font-weight: 700;
   line-height: 1;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, .45);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .55);
   transition: transform .15s;
-  padding-bottom: 4px;
+  padding-bottom: 5px;
 }
 
 .splash-arrow:hover {
@@ -69,4 +55,15 @@ body {
 
 .splash-arrow:active {
   transform: scale(0.96);
+}
+
+.splash-title {
+  color: #fff;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, .7);
+  opacity: .9;
 }
