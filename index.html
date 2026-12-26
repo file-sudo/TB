@@ -14,18 +14,15 @@
 </head>
 <body>
 
-  <!-- SPLASH -->
   <div id="splash">
-    <button class="splash-arrow" onclick="hideSplash()" aria-label="Войти">
+    <button class="splash-arrow" type="button" onclick="hideSplash()" aria-label="Войти">
       <span>›</span>
     </button>
     <div class="splash-title">УЧЁТ ТЕЛЯТ</div>
   </div>
 
-  <!-- ОСНОВНОЙ ИНТЕРФЕЙС -->
   <div id="app" class="app hidden">
 
-    <!-- Главный экран -->
     <div id="screen-list" class="screen active">
       <div class="top-bar">
         <div>
@@ -89,33 +86,30 @@
       <button class="fab" type="button" onclick="openForm()">+</button>
     </div>
 
-    <!-- Карточка телёнка -->
     <div id="screen-detail" class="screen">
-      <div class="back" onclick="showList()">← Назад</div>
+      <button class="back" type="button" onclick="showList()">← Назад</button>
       <div id="detail" class="detail"></div>
     </div>
 
-    <!-- Форма -->
     <div id="screen-form" class="screen">
-      <div class="back" onclick="showList()">← Назад</div>
+      <button class="back" type="button" onclick="showList()">← Назад</button>
       <form class="form" id="form" onsubmit="saveCalf(event)">
         <h2 id="form-title">Новый телёнок</h2>
         <input type="hidden" id="f-id">
 
         <div class="field">
           <label>Номер животного *</label>
-          <input id="f-number" required placeholder="Например, 1024">
+          <input id="f-number" placeholder="Например, 1024">
         </div>
         <div class="field">
           <label>Вес при рождении, кг *</label>
-          <input id="f-weight" type="number" step="0.1" min="0" required placeholder="32.5">
+          <input id="f-weight" type="number" step="0.1" min="0" placeholder="32.5">
         </div>
         <div class="field">
           <label>Дата рождения *</label>
-          <input id="f-birth" type="date" required>
+          <input id="f-birth" type="date">
         </div>
 
-        <!-- Пол: радиокнопки -->
         <div class="field">
           <label>Пол *</label>
           <div class="radio-row" id="f-sex">
@@ -139,7 +133,6 @@
           <input id="f-last-date" type="date">
         </div>
 
-        <!-- Дополнительно -->
         <details class="more">
           <summary>Дополнительно</summary>
 
@@ -154,7 +147,7 @@
         </details>
 
         <div class="form-actions">
-          <button type="submit" class="btn btn-accent">Сохранить</button>
+          <button type="button" class="btn btn-accent" onclick="saveCalf()">Сохранить</button>
           <button type="button" class="btn btn-line" onclick="showList()">Отмена</button>
         </div>
       </form>
@@ -162,7 +155,6 @@
 
   </div>
 
-  <!-- Модалка цветов -->
   <div class="colors" id="colors-modal" onclick="if(event.target===this)closeColors()">
     <div class="colors-box">
       <h3>Цвет акцента</h3>
