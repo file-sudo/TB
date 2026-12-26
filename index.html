@@ -126,10 +126,7 @@
             <option value="female">Тёлочка</option>
           </select>
         </div>
-        <div class="field">
-          <label>Дата постановки</label>
-          <input id="f-arrival" type="date">
-        </div>
+
         <div class="field">
           <label>Вес последнего взвешивания, кг</label>
           <input id="f-last-weight" type="number" step="0.1" min="0" placeholder="50.0">
@@ -138,10 +135,20 @@
           <label>Дата последнего взвешивания</label>
           <input id="f-last-date" type="date">
         </div>
-        <div class="field">
-          <label>Дата выбытия (сдачи)</label>
-          <input id="f-exit" type="date">
-        </div>
+
+        <!-- Дополнительно -->
+        <details class="more">
+          <summary>Дополнительно</summary>
+
+          <div class="field">
+            <label>Дата постановки</label>
+            <input id="f-arrival" type="date">
+          </div>
+          <div class="field">
+            <label>Дата выбытия (сдачи)</label>
+            <input id="f-exit" type="date">
+          </div>
+        </details>
 
         <div class="form-actions">
           <button type="submit" class="btn btn-accent">Сохранить</button>
