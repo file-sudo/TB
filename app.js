@@ -1,5 +1,6 @@
 const STORAGE_KEY = 'calves_v4';
 const COLOR_KEY = 'calves_color';
+const PRINT_KEY = 'calves_print';
 const COLORS = [
   { name: 'Красный',    val: '#ff4d4d' },
   { name: 'Оранжевый',  val: '#ff8a3d' },
@@ -70,8 +71,42 @@ function pickColor(hex, el) {
   document.querySelectorAll('.swatch').forEach(s => s.classList.remove('active'));
   el.classList.add('active');
 }
-function openColors() { initColor(); document.getElementById('colors-modal').classList.add('show'); }
-function closeColors() { document.getElementById('colors-modal').classList.remove('show'); }
+
+/* ---------- НАСТРОЙКИ ПЕЧАТИ ---------- */
+function loadPrintSettings() {
+  try { return JSON.parse(localStorage.getItem(PRINT_KEY)) || { farm: '', responsible: '' }; }
+  catch (e) { return { farm: '', responsible: '' }; }
+}
+function savePrintSettings() {
+  const farm = document.getElementById('farm-name').value.trim();
+  const responsible = document.getElementById('responsible').value.trim();
+  localStorage.setItem(PRINT_KEY, JSON.stringify({ farm, responsible }));
+}
+function initPrintSettings() {
+  const s = loadPrintSettings();
+  const farmEl = document.getElementById('farm-name');
+  const respEl = document.getElementById('responsible');
+  if (farmEl) farmEl.value = s.farm || '';
+  if (respEl) respEl.value = s.responsible || '';
+  farmEl.addEventListener('input', savePrintSettings);
+  respEl.addEventListener('input', savePrintSettings);
+}
+
+function openColors() {
+  initColor();
+  initPrintSettings();
+  document.getElementById('colors-modal').classList.add('show');
+}
+function closeColors() {
+  savePrintSettings();
+  document.getElementById('colors-modal').classList.remove('show');
+}
+
+/* ---------- ПЕРЕХОД НА ПЕЧАТЬ ---------- */
+function goPrint() {
+  savePrintSettings();
+  window.location.href = 'print.html';
+}
 
 /* ---------- SPLASH ---------- */
 function hideSplash() {
@@ -376,6 +411,7 @@ function escapeHtml(s) {
 
 /* ---------- СТАРТ ---------- */
 initColor();
+initPrintSettings();
 renderList();
 
 if ('serviceWorker' in navigator) {
