@@ -1,4 +1,4 @@
-const CACHE_NAME = 'calves-cache-v7';
+const CACHE_NAME = 'calves-cache-v8';
 const ASSETS = [
   './',
   './index.html',
@@ -29,7 +29,6 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
 
-  // HTML и навигацию — сначала сеть, потом кэш (чтобы не застрять на старом)
   if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
     e.respondWith(
       fetch(req)
@@ -43,7 +42,6 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Остальное — кэш, затем сеть
   e.respondWith(
     caches.match(req).then((cached) => cached || fetch(req))
   );
