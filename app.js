@@ -281,26 +281,16 @@ function openForm(id) {
 /* ---------- СОХРАНЕНИЕ ---------- */
 function saveCalf(e) {
   if (e && e.preventDefault) e.preventDefault();
+  if (e && e.stopPropagation) e.stopPropagation();
 
-  const id = document.getElementById('f-id').value;
-  const numberEl = document.getElementById('f-number');
-  const weightEl = document.getElementById('f-weight');
-  const birthEl  = document.getElementById('f-birth');
-  const sexEl    = document.getElementById('f-sex');
+  const number = document.getElementById('f-number').value.trim();
+  const birthWeight = parseFloat(document.getElementById('f-weight').value);
+  const birth = document.getElementById('f-birth').value;
+  const sex = document.getElementById('f-sex').value;
 
-  const number = numberEl.value.trim();
-  const birthWeight = parseFloat(weightEl.value);
-  const birth = birthEl.value;
-  const sex = sexEl.value;
-  const arrival = document.getElementById('f-arrival').value;
-  const lastWeight = parseFloat(document.getElementById('f-last-weight').value) || null;
-  const lastDate = document.getElementById('f-last-date').value;
-  const exit = document.getElementById('f-exit').value;
-
-  // Надёжная проверка
   const errors = [];
   if (!number) errors.push('номер');
-  if (isNaN(birthWeight)) errors.push('вес при рождении');
+  if (isNaN(birthWeight)) errors.push('вес');
   if (!birth) errors.push('дата рождения');
   if (!sex) errors.push('пол');
 
@@ -309,16 +299,30 @@ function saveCalf(e) {
     return false;
   }
 
-  const data = { number, birthWeight, birth, sex, arrival, lastWeight, lastDate, exit };
+  const id = document.getElementById('f-id').value;
+  const data = {
+    number,
+    birthWeight,
+    birth,
+    sex,
+    arrival: document.getElementById('f-arrival').value,
+    lastWeight: parseFloat(document.getElementById('f-last-weight').value) || null,
+    lastDate: document.getElementById('f-last-date').value,
+    exit: document.getElementById('f-exit').value
+  };
 
-  if (id) {
-    const i = calves.findIndex(x => x.id === id);
-    if (i !== -1) calves[i] = { ...calves[i], ...data };
-  } else {
-    calves.push({ id: uid(), ...data });
+  try {
+    if (id) {
+      const i = calves.findIndex(x => x.id === id);
+      if (i !== -1) calves[i] = { ...calves[i], ...data };
+    } else {
+      calves.push({ id: uid(), ...data });
+    }
+    persist();
+    showList();
+  } catch (err) {
+    alert('Ошибка сохранения: ' + err.message);
   }
-  persist();
-  showList();
   return false;
 }
 
@@ -341,6 +345,7 @@ function escapeHtml(s) {
 initColor();
 renderList();
 
+/* Регистрация Service Worker с обновлением */
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js')
