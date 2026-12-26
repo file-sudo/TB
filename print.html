@@ -1,317 +1,50 @@
-<!-- PRINT: таблица для печати и PDF (А4 альбомная) + нумерация страниц -->
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Таблица — Учёт телят</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+// SW: service worker — кэширование и оффлайн-режим
+const CACHE_NAME = 'calves-cache-v14';
+const ASSETS = [
+  './',
+  './index.html',
+  './style.css',
+  './app.js',
+  './print.html',
+  './splash.jpg',
+  './icon-192.png',
+  './icon-512.png',
+  './manifest.json'
+];
 
-    body {
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      background: #f3f4f7;
-      color: #111;
-      padding: 16px;
-    }
+self.addEventListener('install', (e) => {
+  e.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
+  );
+  self.skipWaiting();
+});
 
-    .top {
-      display: flex; align-items: center; justify-content: space-between;
-      gap: 12px; max-width: 1200px; margin: 0 auto 14px;
-    }
-    .btn {
-      border: none; cursor: pointer; font: inherit; font-weight: 700;
-      padding: 10px 16px; border-radius: 12px;
-      background: #1c1f27; color: #fff;
-    }
-    .btn-ghost { background: #fff; color: #111; border: 1px solid #d9dce3; }
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    )
+  );
+  self.clients.claim();
+});
 
-    .sheets { max-width: 1200px; margin: 0 auto; display: grid; gap: 20px; }
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
 
-    .sheet {
-      background: #fff;
-      border: 1px solid #d9dce3;
-      border-radius: 6px;
-      padding: 20px;
-      overflow-x: auto;
-      margin: 0;
-    }
+  if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
+    e.respondWith(
+      fetch(req)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+          return res;
+        })
+        .catch(() => caches.match(req).then((r) => r || caches.match('./index.html')))
+    );
+    return;
+  }
 
-    .sheet-title { font-size: 18px; font-weight: 800; margin-bottom: 6px; }
-    .sheet-sub {
-      display: flex; justify-content: space-between; gap: 12px;
-      font-size: 13px; color: #333; margin-bottom: 12px; flex-wrap: wrap;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12px;
-      min-width: 980px;
-      table-layout: fixed;
-    }
-    th, td {
-      border: 1px solid #111;
-      padding: 6px 8px;
-      text-align: center;
-      white-space: nowrap;
-    }
-    th { background: #f0f1f4; font-weight: 700; }
-
-    col.c-no     { width: 5%; }
-    col.c-bw     { width: 8%; }
-    col.c-birth  { width: 10%; }
-    col.c-sex    { width: 7%; }
-    col.c-arr    { width: 10%; }
-    col.c-lw     { width: 8%; }
-    col.c-ld     { width: 11%; }
-    col.c-exit   { width: 10%; }
-    col.c-gain   { width: 12%; }
-    col.c-feed   { width: 9%; }
-
-    .empty-note { text-align: center; color: #666; padding: 20px; font-size: 13px; }
-
-    .signature {
-      margin-top: 14px;
-      font-size: 12px;
-      color: #222;
-      display: flex;
-      justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
-    }
-
-    .page-footer {
-      display: none;
-      font-size: 11px;
-      color: #333;
-      text-align: right;
-      margin-top: 8px;
-    }
-
-    /* ПЕЧАТЬ: А4 альбомная */
-    @media print {
-      @page { size: A4 landscape; margin: 10mm; }
-
-      html, body {
-        width: 100%; background: #fff; padding: 0; margin: 0;
-        -webkit-print-color-adjust: exact; print-color-adjust: exact;
-      }
-      .top { display: none; }
-      .sheets { display: block; max-width: none; width: 100%; margin: 0; }
-
-      .sheet {
-        width: 100%; border: none; border-radius: 0; padding: 0; margin: 0;
-        overflow: visible;
-      }
-
-      .print-page {
-        page-break-after: always;
-        break-after: page;
-      }
-      .print-page:last-child {
-        page-break-after: auto;
-        break-after: auto;
-      }
-
-      table { width: 100%; min-width: 0; font-size: 10px; }
-      th, td { padding: 4px 4px; white-space: normal; word-break: break-word; }
-      .sheet-title { font-size: 15px; }
-      .sheet-sub { font-size: 11px; }
-
-      .page-footer { display: block; }
-    }
-  </style>
-</head>
-<body>
-
-  <div class="top">
-    <button class="btn btn-ghost" type="button" onclick="location.href='index.html'">← Назад</button>
-    <button class="btn" type="button" onclick="printNow()">Печать / PDF</button>
-  </div>
-
-  <div class="sheets" id="sheets"></div>
-
-  <script>
-    const STORAGE_KEY = 'calves_v4';
-    const PRINT_KEY = 'calves_print';
-    const ROWS_PER_PAGE = 18;
-
-    function loadCalves() {
-      try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
-      catch (e) { return []; }
-    }
-    function loadPrint() {
-      try { return JSON.parse(localStorage.getItem(PRINT_KEY)) || { farm: '', responsible: '' }; }
-      catch (e) { return { farm: '', responsible: '' }; }
-    }
-    function loadFilter() {
-      try { return JSON.parse(sessionStorage.getItem('print_filter')) || null; }
-      catch (e) { return null; }
-    }
-
-    function fmtDate(iso) {
-      if (!iso) return '';
-      const d = new Date(iso);
-      return isNaN(d) ? iso : d.toLocaleDateString('ru-RU');
-    }
-    function sexLabel(s) { return s === 'male' ? 'Бычок' : 'Тёлочка'; }
-    function fmt(n, digits = 2) {
-      if (!isFinite(n)) return '';
-      return (Math.round(n * 10 ** digits) / 10 ** digits).toFixed(digits).replace('.', ',');
-    }
-    function calcGain(c) {
-      if (!c.birth || !c.lastWeight || !c.lastDate) return null;
-      const b = new Date(c.birth), l = new Date(c.lastDate);
-      if (isNaN(b) || isNaN(l)) return null;
-      const days = Math.round((l - b) / 86400000) + 1;
-      if (days <= 0) return null;
-      const gain = c.lastWeight - c.birthWeight;
-      return { gain, days, kg: gain / days };
-    }
-
-    function applyFilter(list, f) {
-      if (!f) return list;
-      let items = list.slice();
-      if (f.q) items = items.filter(c => String(c.number).toLowerCase().includes(f.q.toLowerCase()));
-      if (f.sex) items = items.filter(c => c.sex === f.sex);
-      if (!isNaN(f.weightVal)) {
-        items = items.filter(c => {
-          if (f.weightType === 'birth') return c.birthWeight >= f.weightVal;
-          if (f.weightType === 'last') return c.lastWeight != null && c.lastWeight >= f.weightVal;
-          if (f.weightType === 'gain') {
-            const g = calcGain(c);
-            return g && g.kg >= f.weightVal;
-          }
-          return true;
-        });
-      }
-      return items;
-    }
-
-    function buildRows(list) {
-      return list.map(c => {
-        const g = calcGain(c);
-        return `
-          <tr>
-            <td>${c.number ?? ''}</td>
-            <td>${c.birthWeight ?? ''}</td>
-            <td>${fmtDate(c.birth)}</td>
-            <td>${sexLabel(c.sex)}</td>
-            <td>${fmtDate(c.arrival)}</td>
-            <td>${c.lastWeight ?? ''}</td>
-            <td>${fmtDate(c.lastDate)}</td>
-            <td>${fmtDate(c.exit)}</td>
-            <td>${g ? fmt(g.kg) : ''}</td>
-            <td>${g ? g.days : ''}</td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    function tableHtml(list) {
-      return `
-        <table>
-          <colgroup>
-            <col class="c-no"><col class="c-bw"><col class="c-birth"><col class="c-sex"><col class="c-arr">
-            <col class="c-lw"><col class="c-ld"><col class="c-exit"><col class="c-gain"><col class="c-feed">
-          </colgroup>
-          <thead>
-            <tr>
-              <th>№</th>
-              <th>Вес при рожд., кг</th>
-              <th>Дата рождения</th>
-              <th>Пол</th>
-              <th>Дата постановки</th>
-              <th>Последний вес, кг</th>
-              <th>Дата посл. взвеш.</th>
-              <th>Дата выбытия</th>
-              <th>Ср. сут. привес, кг/сут</th>
-              <th>Корм·сутки</th>
-            </tr>
-          </thead>
-          <tbody>${buildRows(list)}</tbody>
-        </table>
-      `;
-    }
-
-    function buildSheet(title, list) {
-      list = list.slice().sort((a, b) => {
-        const an = parseFloat(a.number) || 0;
-        const bn = parseFloat(b.number) || 0;
-        return an - bn;
-      });
-
-      const print = loadPrint();
-      const today = new Date().toLocaleDateString('ru-RU');
-
-      if (!list.length) {
-        return `
-          <div class="sheet">
-            <div class="print-page">
-              <div class="sheet-title">${title}</div>
-              <div class="sheet-sub">
-                <span>Хозяйство: ${print.farm || '—'}</span>
-                <span>Ответственный: ${print.responsible || '—'}</span>
-                <span>Дата: ${today}</span>
-              </div>
-              <div class="empty-note">Записей нет</div>
-              <div class="signature">
-                <span>Подпись ответственного: ______________________</span>
-                <span>Дата: ____________</span>
-              </div>
-              <div class="page-footer">Стр. 1 из 1</div>
-            </div>
-          </div>
-        `;
-      }
-
-      const totalPages = Math.ceil(list.length / ROWS_PER_PAGE);
-      let pages = [];
-
-      for (let i = 0; i < totalPages; i++) {
-        const chunk = list.slice(i * ROWS_PER_PAGE, (i + 1) * ROWS_PER_PAGE);
-        pages.push(`
-          <div class="print-page">
-            ${i === 0 ? `
-              <div class="sheet-title">${title}</div>
-              <div class="sheet-sub">
-                <span>Хозяйство: ${print.farm || '—'}</span>
-                <span>Ответственный: ${print.responsible || '—'}</span>
-                <span>Дата: ${today}</span>
-              </div>
-            ` : `<div class="sheet-sub"><span>${title} — продолжение</span><span>Стр. ${i + 1} из ${totalPages}</span></div>`}
-            ${tableHtml(chunk)}
-            ${i === totalPages - 1 ? `
-              <div class="signature">
-                <span>Подпись ответственного: ______________________</span>
-                <span>Дата: ____________</span>
-              </div>
-            ` : ''}
-            <div class="page-footer">Стр. ${i + 1} из ${totalPages}</div>
-          </div>
-        `);
-      }
-
-      return `<div class="sheet">${pages.join('')}</div>`;
-    }
-
-    function printNow() {
-      document.body.offsetHeight;
-      setTimeout(() => window.print(), 150);
-    }
-
-    const calves = loadCalves();
-    const filter = loadFilter();
-
-    let active = calves.filter(c => !c.exit);
-    let archive = calves.filter(c => !!c.exit);
-
-    if (filter) active = applyFilter(active, filter);
-
-    document.getElementById('sheets').innerHTML =
-      buildSheet('Журнал (активные)', active) +
-      buildSheet('Архив (сданы)', archive);
-  </script>
-</body>
-</html>
+  e.respondWith(
+    caches.match(req).then((cached) => cached || fetch(req))
+  );
+});
