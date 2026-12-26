@@ -118,13 +118,20 @@
           <label>Дата рождения *</label>
           <input id="f-birth" type="date" required>
         </div>
+
+        <!-- Пол: радиокнопки вместо select -->
         <div class="field">
           <label>Пол *</label>
-          <select id="f-sex" required>
-            <option value="">— выберите —</option>
-            <option value="male">Бычок</option>
-            <option value="female">Тёлочка</option>
-          </select>
+          <div class="radio-row" id="f-sex">
+            <label class="radio-pill">
+              <input type="radio" name="f-sex" value="male">
+              <span>Бычок</span>
+            </label>
+            <label class="radio-pill">
+              <input type="radio" name="f-sex" value="female">
+              <span>Тёлочка</span>
+            </label>
+          </div>
         </div>
 
         <div class="field">
