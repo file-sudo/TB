@@ -209,12 +209,23 @@ body {
   .fab { right: 20px; }
 }
 
-/* DETAIL */
+/* BACK BUTTON (исправлено: без белого фона) */
 .back {
-  display: inline-flex; align-items: center; gap: 6px;
-  color: var(--muted); font-size: 13px; cursor: pointer;
-  padding: 8px 2px; margin-bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 8px 2px;
+  margin-bottom: 8px;
 }
+.back:hover { color: var(--text); }
+
+/* DETAIL */
 .detail {
   background: var(--card);
   border: 1px solid var(--line);
