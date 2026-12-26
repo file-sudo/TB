@@ -306,30 +306,6 @@ body {
 .more[open] { padding-bottom: 14px; }
 .more .field:first-of-type { margin-top: 10px; }
 
-/* COLORS MODAL */
-.colors {
-  position: fixed; inset: 0; z-index: 90;
-  display: none; align-items: center; justify-content: center;
-  padding: 20px; background: rgba(0, 0, 0, .6);
-}
-.colors.show { display: flex; }
-.colors-box {
-  background: var(--card); border: 1px solid var(--line);
-  border-radius: 22px; padding: 22px; width: 100%; max-width: 340px;
-}
-.colors-box h3 { font-size: 16px; margin-bottom: 16px; }
-.swatches { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
-.swatch {
-  width: 100%; aspect-ratio: 1; border-radius: 50%;
-  border: 2px solid transparent; cursor: pointer;
-}
-.swatch.active { border-color: var(--text); transform: scale(1.1); }
-.colors-close {
-  width: 100%; margin-top: 18px; border: none; cursor: pointer;
-  background: var(--accent); color: #fff; font: inherit; font-weight: 700;
-  padding: 12px; border-radius: 12px;
-}
-
 /* Радиокнопки пола */
 .radio-row {
   display: grid;
@@ -359,15 +335,32 @@ body {
   height: 0;
   pointer-events: none;
 }
-.radio-pill:has(input:checked),
-.radio-pill input:checked + span {
-  border-color: var(--accent);
-}
-.radio-pill input:checked ~ span {
-  color: var(--accent);
-}
 .radio-pill:has(input:checked) {
   border-color: var(--accent);
   background: var(--accent-soft);
   color: var(--accent);
+}
+
+/* COLORS MODAL */
+.colors {
+  position: fixed; inset: 0; z-index: 90;
+  display: none; align-items: center; justify-content: center;
+  padding: 20px; background: rgba(0, 0, 0, .6);
+}
+.colors.show { display: flex; }
+.colors-box {
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: 22px; padding: 22px; width: 100%; max-width: 340px;
+}
+.colors-box h3 { font-size: 16px; margin-bottom: 16px; }
+.swatches { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+.swatch {
+  width: 100%; aspect-ratio: 1; border-radius: 50%;
+  border: 2px solid transparent; cursor: pointer;
+}
+.swatch.active { border-color: var(--text); transform: scale(1.1); }
+.colors-close {
+  width: 100%; margin-top: 18px; border: none; cursor: pointer;
+  background: var(--accent); color: #fff; font: inherit; font-weight: 700;
+  padding: 12px; border-radius: 12px;
 }
