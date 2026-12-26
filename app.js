@@ -125,7 +125,7 @@ function setMode(m) {
 
 /* ---------- ФИЛЬТРЫ ---------- */
 function resetFilters() {
-  document.getElementById('f-sort').value = 'none';
+  document.getElementById('f-num-sort').value = '';
   document.getElementById('f-sex').value = '';
   document.getElementById('f-weight-type').value = 'birth';
   document.getElementById('f-weight-val').value = '';
@@ -136,7 +136,7 @@ function resetFilters() {
 /* ---------- СПИСОК ---------- */
 function renderList() {
   const q = (document.getElementById('search').value || '').toLowerCase().trim();
-  const sort = document.getElementById('f-sort').value;
+  const numSort = parseFloat(document.getElementById('f-num-sort').value);
   const sex = document.getElementById('f-sex').value;
   const wType = document.getElementById('f-weight-type').value;
   const wVal = parseFloat(document.getElementById('f-weight-val').value);
@@ -172,10 +172,13 @@ function renderList() {
     });
   }
 
-  if (sort === 'asc') {
-    items.sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true, sensitivity: 'base' }));
-  } else if (sort === 'desc') {
-    items.sort((a, b) => b.number.localeCompare(a.number, undefined, { numeric: true, sensitivity: 'base' }));
+  // Ручная сортировка по номеру: ближайшие к введённому числу
+  if (!isNaN(numSort)) {
+    items.sort((a, b) => {
+      const an = parseFloat(a.number) || 0;
+      const bn = parseFloat(b.number) || 0;
+      return Math.abs(an - numSort) - Math.abs(bn - numSort);
+    });
   } else {
     items.sort((a, b) => new Date(b.birth) - new Date(a.birth));
   }
@@ -234,127 +237,4 @@ function openDetail(id) {
       </div>
     </div>
     <div class="rows">
-      <div class="row"><span class="k">Номер животного</span><span class="v">${escapeHtml(c.number)}</span></div>
-      <div class="row"><span class="k">Вес при рождении</span><span class="v">${c.birthWeight} кг</span></div>
-      <div class="row"><span class="k">Дата рождения</span><span class="v">${fmtDate(c.birth)}</span></div>
-      <div class="row"><span class="k">Пол</span><span class="v">${sexLabel(c.sex)}</span></div>
-      <div class="row"><span class="k">Дата постановки</span><span class="v">${fmtDate(c.arrival)}</span></div>
-      <div class="row"><span class="k">Вес последнего взвешивания</span><span class="v">${c.lastWeight ? c.lastWeight + ' кг' : '—'}</span></div>
-      <div class="row"><span class="k">Дата последнего взвешивания</span><span class="v">${fmtDate(c.lastDate)}</span></div>
-      <div class="row"><span class="k">Дата выбытия (сдачи)</span><span class="v">${fmtDate(c.exit)}</span></div>
-    </div>
-    ${calcHtml}
-    <div class="actions">
-      <button class="btn btn-accent" type="button" onclick="openForm('${c.id}')">Редактировать</button>
-      <button class="btn btn-danger" type="button" onclick="removeCalf('${c.id}')">Удалить</button>
-    </div>
-  `;
-  screen('screen-detail');
-}
-
-/* ---------- ФОРМА ---------- */
-function setSexValue(val) {
-  document.querySelectorAll('input[name="f-sex"]').forEach(r => {
-    r.checked = (r.value === val);
-  });
-}
-function getSexValue() {
-  const checked = document.querySelector('input[name="f-sex"]:checked');
-  return checked ? checked.value : '';
-}
-
-function openForm(id) {
-  const form = document.getElementById('form');
-  form.reset();
-  const title = document.getElementById('form-title');
-  if (id) {
-    const c = calves.find(x => x.id === id);
-    if (!c) return;
-    title.textContent = 'Редактирование';
-    document.getElementById('f-id').value = c.id;
-    document.getElementById('f-number').value = c.number;
-    document.getElementById('f-weight').value = c.birthWeight;
-    document.getElementById('f-birth').value = c.birth;
-    setSexValue(c.sex);
-    document.getElementById('f-arrival').value = c.arrival || '';
-    document.getElementById('f-last-weight').value = c.lastWeight || '';
-    document.getElementById('f-last-date').value = c.lastDate || '';
-    document.getElementById('f-exit').value = c.exit || '';
-  } else {
-    title.textContent = 'Новый телёнок';
-    document.getElementById('f-id').value = '';
-    document.getElementById('f-birth').value = new Date().toISOString().slice(0, 10);
-    setSexValue('');
-  }
-  screen('screen-form');
-}
-
-/* ---------- СОХРАНЕНИЕ ---------- */
-function saveCalf(e) {
-  if (e && e.preventDefault) e.preventDefault();
-
-  const number = document.getElementById('f-number').value.trim();
-  const birthWeight = parseFloat(document.getElementById('f-weight').value);
-  const birth = document.getElementById('f-birth').value;
-  const sex = getSexValue();
-
-  const errors = [];
-  if (!number) errors.push('номер');
-  if (isNaN(birthWeight)) errors.push('вес');
-  if (!birth) errors.push('дата рождения');
-  if (!sex) errors.push('пол');
-
-  if (errors.length) {
-    alert('Не заполнено: ' + errors.join(', '));
-    return false;
-  }
-
-  const id = document.getElementById('f-id').value;
-  const data = {
-    number,
-    birthWeight,
-    birth,
-    sex,
-    arrival: document.getElementById('f-arrival').value,
-    lastWeight: parseFloat(document.getElementById('f-last-weight').value) || null,
-    lastDate: document.getElementById('f-last-date').value,
-    exit: document.getElementById('f-exit').value
-  };
-
-  if (id) {
-    const i = calves.findIndex(x => x.id === id);
-    if (i !== -1) calves[i] = { ...calves[i], ...data };
-  } else {
-    calves.push({ id: uid(), ...data });
-  }
-  persist();
-  showList();
-  return false;
-}
-
-function removeCalf(id) {
-  const c = calves.find(x => x.id === id);
-  if (!c) return;
-  if (!confirm(`Удалить телёнка № ${c.number}?`)) return;
-  calves = calves.filter(x => x.id !== id);
-  persist();
-  showList();
-}
-
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, m => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  }[m]));
-}
-
-/* ---------- СТАРТ ---------- */
-initColor();
-renderList();
-
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js')
-      .then(reg => reg.update())
-      .catch(() => {});
-  });
-}
+      <div class="row"><span class="k">Номер живот
