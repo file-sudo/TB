@@ -711,10 +711,9 @@ function openDetail(id) {
     <div class="calc">
       <h3>СРЕДНЕСУТОЧНЫЙ ПРИВЕС</h3>
       <div class="row"><span class="k">Привес</span><span class="v">${fmt(g.gain)} кг</span></div>
-      <div class="row"><span class="k">Дней (включительно)</span><span class="v">${g.days}</span></div>
       <div class="row"><span class="k">Среднесуточный</span><span class="v">${fmt(g.kg)} кг/сут</span></div>
-      <div class="row"><span class="k">Корм·сутки (итого)</span><span class="v">${g.days}</span></div>
-      <div class="hint">Привес = вес последнего взвешивания − вес при рождении<br>Дней = дата взвешивания − дата рождения + 1</div>
+      <div class="row"><span class="k">Корм·сутки</span><span class="v">${g.days}</span></div>
+      <div class="hint">Привес = вес последнего взвешивания − вес при рождении<br>Среднесуточный = привес / дни (дата взвешивания − дата рождения + 1)</div>
     </div>` : `
     <div class="calc">
       <h3>СРЕДНЕСУТОЧНЫЙ ПРИВЕС</h3>
