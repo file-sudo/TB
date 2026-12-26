@@ -82,6 +82,10 @@
           </select>
           <input id="f-weight-val" type="number" step="0.01" min="0" placeholder="от, кг" oninput="renderList()">
         </div>
+        <div class="filters-row">
+          <input id="f-birth-from" type="date" oninput="renderList()" title="Дата рождения от">
+          <input id="f-birth-to" type="date" oninput="renderList()" title="Дата рождения до">
+        </div>
         <button class="reset-btn" type="button" onclick="resetFilters()">Сбросить фильтры</button>
       </div>
 
