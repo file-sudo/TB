@@ -1,5 +1,5 @@
 // SW: service worker — кэширование и оффлайн-режим
-const CACHE_NAME = 'calves-cache-v17';
+const CACHE_NAME = 'calves-cache-v18';
 const ASSETS = [
   './',
   './index.html',
@@ -30,7 +30,6 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-
   if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
     e.respondWith(
       fetch(req)
@@ -43,7 +42,6 @@ self.addEventListener('fetch', (e) => {
     );
     return;
   }
-
   e.respondWith(
     caches.match(req).then((cached) => cached || fetch(req))
   );
