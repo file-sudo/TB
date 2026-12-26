@@ -1,4 +1,4 @@
-// APP: логика приложения — данные, расчёт, экраны, печать, экспорт/импорт
+// APP: логика приложения — данные, расчёт, экраны, печать, экспорт/импорт, фильтр по датам
 const STORAGE_KEY = 'calves_v4';
 const COLOR_KEY = 'calves_color';
 const PRINT_KEY = 'calves_print';
@@ -221,6 +221,8 @@ function getActiveFilter() {
     sex: document.getElementById('f-sex').value,
     weightType: document.getElementById('f-weight-type').value,
     weightVal: parseFloat(document.getElementById('f-weight-val').value),
+    birthFrom: document.getElementById('f-birth-from').value,
+    birthTo: document.getElementById('f-birth-to').value,
     numSort: parseFloat(document.getElementById('f-num-sort').value)
   };
 }
@@ -315,6 +317,8 @@ function resetFilters() {
   document.getElementById('f-sex').value = '';
   document.getElementById('f-weight-type').value = 'birth';
   document.getElementById('f-weight-val').value = '';
+  document.getElementById('f-birth-from').value = '';
+  document.getElementById('f-birth-to').value = '';
   document.getElementById('search').value = '';
   renderList();
 }
@@ -326,6 +330,8 @@ function renderList() {
   const sex = document.getElementById('f-sex').value;
   const wType = document.getElementById('f-weight-type').value;
   const wVal = parseFloat(document.getElementById('f-weight-val').value);
+  const birthFrom = document.getElementById('f-birth-from').value;
+  const birthTo = document.getElementById('f-birth-to').value;
 
   const total = calves.length;
   const active = calves.filter(c => !c.exit).length;
@@ -345,6 +351,15 @@ function renderList() {
 
   if (q) items = items.filter(c => c.number.toLowerCase().includes(q));
   if (sex) items = items.filter(c => c.sex === sex);
+
+  if (birthFrom) {
+    const from = new Date(birthFrom);
+    items = items.filter(c => c.birth && new Date(c.birth) >= from);
+  }
+  if (birthTo) {
+    const to = new Date(birthTo);
+    items = items.filter(c => c.birth && new Date(c.birth) <= to);
+  }
 
   if (!isNaN(wVal)) {
     items = items.filter(c => {
