@@ -1,0 +1,72 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: #070708;
+  color: #1c1b22;
+  overflow: hidden;
+}
+
+#splash {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: #070708;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity .5s;
+  overflow: hidden;
+}
+
+#splash.hide {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.splash-scene {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.sun {
+  position: absolute;
+  top: 22%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 190px;
+  height: 190px;
+  border-radius: 50%;
+  background: #ff2b3d;
+  box-shadow: 0 0 90px 24px rgba(255, 43, 61, .35);
+}
+
+.mountain {
+  position: relative;
+  width: 100%;
+  height: 58%;
+  filter: drop-shadow(0 -12px 24px rgba(255, 43, 61, .15));
+}
+
+.splash-title {
+  position: absolute;
+  bottom: 7%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  color: #fff;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: .2px;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, .6);
+}
