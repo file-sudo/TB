@@ -1,6 +1,6 @@
 // APP: логика приложения — данные, история взвешиваний, график, расчёт, печать, демо,
 // пакетное взвешивание, предупреждение о падении веса, сводка по группе, прогноз,
-// импорт CSV, отчёт, ПИН, виртуализация списка, история изменений
+// импорт CSV, отчёт, ПИН, виртуализация списка, история изменений, свайпы (проверен/отсутствует)
 const STORAGE_KEY = 'calves_v4';
 const COLOR_KEY = 'calves_color';
 const PRINT_KEY = 'calves_print';
@@ -25,6 +25,7 @@ const STALE_DAYS = 30;
 const DROP_WARN_PCT = 0.30;
 const LIST_CHUNK = 100;
 const DEFAULT_TARGET_WEIGHT = 400;
+const SWIPE_THRESHOLD = 60;
 
 let calves = load();
 let mode = 'live';
@@ -33,6 +34,7 @@ let weighTargetId = null;
 let quickWeighMode = false;
 let renderTimer = null;
 let listChunk = LIST_CHUNK;
+let absentTargetId = null;
 
 function uid() {
   if (window.crypto && crypto.randomUUID) {
@@ -342,7 +344,7 @@ function importCSV(ev) {
         let sex = '';
         if (sexRaw.startsWith('быч') || sexRaw === 'male' || sexRaw === 'м') sex = 'male';
         else if (sexRaw.startsWith('тёл') || sexRaw.startsWith('тел') || sexRaw === 'female' || sexRaw === 'ж') sex = 'female';
-        if (!sex) continue; // без пола пропускаем
+        if (!sex) continue;
 
         const data = {
           number,
@@ -529,7 +531,6 @@ function hideSplash() {
   if (!splash) return;
   splash.classList.add('hide');
 
-  // Заменяем состояние истории, чтобы «Назад» не возвращал на splash
   try {
     history.replaceState({ screen: 'app' }, '');
   } catch (e) {}
@@ -730,7 +731,7 @@ function debouncedRender() {
   renderTimer = setTimeout(() => { listChunk = LIST_CHUNK; renderList(); }, 180);
 }
 
-/* ---------- СПИСОК (порционный рендер) ---------- */
+/* ---------- СПИСОК (порционный рендер + свайпы) ---------- */
 function renderList() {
   const q = (document.getElementById('search').value || '').toLowerCase().trim();
   const numSort = parseFloat(document.getElementById('f-num-sort').value);
@@ -813,11 +814,16 @@ function renderList() {
     const isOut = !!c.exit;
     const stale = !isOut && isStale(c);
     const feed = g ? g.days : null;
+    const checked = !!c.checked && !isOut;
     return `
-      <div class="item ${stale ? 'stale' : ''}" onclick="openDetail('${c.id}')">
+      <div class="item ${stale ? 'stale' : ''} ${checked ? 'checked' : ''}" data-id="${c.id}" onclick="openDetail('${c.id}')">
         <div class="avatar ${c.sex === 'female' ? 'f' : ''} ${isOut ? 'out' : ''}">${escapeHtml(c.number).slice(0, 3)}</div>
         <div class="info">
-          <div class="num">№ ${escapeHtml(c.number)}</div>
+          <div class="num">
+            ${checked ? '<span class="check-mark">✔</span>' : ''}
+            № ${escapeHtml(c.number)}
+            ${c.absent ? '<span class="absent-mark">✕</span>' : ''}
+          </div>
           <div class="meta">${sexLabel(c.sex)} · род. ${fmtDate(c.birth)} · ${c.birthWeight} кг${feed ? ' · корм·сут: ' + feed : ''}</div>
         </div>
         <div class="item-actions">
@@ -839,11 +845,107 @@ function renderList() {
     more.innerHTML = '';
   }
 
+  attachSwipes();
   renderGroupSummary();
 }
 
 function loadMore() {
   listChunk += LIST_CHUNK;
+  renderList();
+}
+
+/* ---------- СВАЙПЫ ---------- */
+function attachSwipes() {
+  const items = document.querySelectorAll('#list .item');
+  items.forEach(el => {
+    let startX = 0, startY = 0, tracking = false, swiped = false;
+    const id = el.dataset.id;
+    if (!id) return;
+
+    el.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      tracking = true;
+      swiped = false;
+    }, { passive: true });
+
+    el.addEventListener('touchmove', (e) => {
+      if (!tracking) return;
+      const dx = e.touches[0].clientX - startX;
+      const dy = e.touches[0].clientY - startY;
+      if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 10) {
+        swiped = true;
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    el.addEventListener('touchend', (e) => {
+      if (!tracking) return;
+      tracking = false;
+      const t = e.changedTouches && e.changedTouches[0];
+      if (!t) return;
+      const dx = t.clientX - startX;
+      const dy = t.clientY - startY;
+      if (Math.abs(dx) < SWIPE_THRESHOLD || Math.abs(dx) < Math.abs(dy)) return;
+
+      if (mode !== 'live') return; // свайпы только в журнале
+
+      const c = calves.find(x => x.id === id);
+      if (!c) return;
+
+      if (dx > 0) {
+        // свайп вправо → «отсутствует»
+        openAbsentModal(id);
+      } else {
+        // свайп влево → «проверен / на месте»
+        c.checked = !c.checked;
+        persist();
+        pushHistory('Проверен', `№ ${c.number}: ${c.checked ? 'на месте' : 'снято'}`);
+        renderList();
+      }
+    }, { passive: true });
+
+    // отменяем click после свайпа
+    el.addEventListener('click', (e) => {
+      if (swiped) {
+        e.preventDefault();
+        e.stopPropagation();
+        swiped = false;
+      }
+    }, true);
+  });
+}
+
+/* ---------- МОДАЛКА «ОТСУТСТВУЕТ» ---------- */
+function openAbsentModal(calfId) {
+  absentTargetId = calfId;
+  document.getElementById('absent-date').value = '';
+  document.getElementById('absent-check').checked = false;
+  document.getElementById('absent-modal').classList.add('show');
+}
+function closeAbsentModal() {
+  document.getElementById('absent-modal').classList.remove('show');
+  absentTargetId = null;
+}
+function confirmAbsent() {
+  const c = calves.find(x => x.id === absentTargetId);
+  if (!c) { closeAbsentModal(); return; }
+
+  const date = document.getElementById('absent-date').value;
+  const check = document.getElementById('absent-check').checked;
+
+  c.absent = true;
+  if (date) c.exit = date;
+
+  // без даты — просто пометка «отсутствует», в архив (isOut определяется по exit или absent)
+  if (!date && !check) {
+    // если ничего не выбрано — всё равно считаем отсутствующим
+  }
+
+  persist();
+  pushHistory('Отсутствует', `№ ${c.number}${date ? ' (' + fmtDate(date) + ')' : ''}`);
+  closeAbsentModal();
   renderList();
 }
 
@@ -1162,7 +1264,7 @@ function removeWeighing(calfId, date) {
 
 /* ---------- ПАКЕТНОЕ ВЗВЕШИВАНИЕ ---------- */
 function openBatchWeigh() {
-  const active = calves.filter(c => !c.exit);
+  const active = calves.filter(c => !c.exit && !c.absent);
   if (!active.length) { alert('Нет активных телят.'); return; }
 
   document.getElementById('batch-date').value = new Date().toISOString().slice(0, 10);
@@ -1204,7 +1306,6 @@ function saveBatchWeigh() {
 
   if (!pending.length) { alert('Не введено ни одного веса.'); return; }
 
-  // Проверка резкого падения веса для всех сразу
   const drops = [];
   pending.forEach(({ c, weight }) => {
     const wNorm = normalizeWeighings(c);
