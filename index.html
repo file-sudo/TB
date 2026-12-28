@@ -1,4 +1,4 @@
-<!-- INDEX: разметка приложения (журнал, карточка, форма, настройки, демо, пин, отчёт, пакетное взвешивание) -->
+<!-- INDEX: разметка приложения (журнал, карточка, форма, настройки, демо, пин, отчёт, пакетное взвешивание, свайпы) -->
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -306,6 +306,27 @@
       <div class="modal-actions">
         <button class="btn btn-line" type="button" onclick="clearHistory()">Очистить историю</button>
         <button class="btn btn-line" type="button" onclick="closeHistory()">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалка «Отсутствует» (свайп вправо) -->
+  <div class="modal" id="absent-modal" onclick="if(event.target===this)closeAbsentModal()">
+    <div class="modal-box" style="max-width:360px">
+      <h3>Отсутствует</h3>
+      <div class="field">
+        <label>Дата выбытия (необязательно)</label>
+        <input type="date" id="absent-date">
+      </div>
+      <div class="field">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+          <input type="checkbox" id="absent-check" style="width:auto;margin:0">
+          <span>Отметить как «отсутствует» (без даты)</span>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-accent" type="button" onclick="confirmAbsent()">Сохранить</button>
+        <button class="btn btn-line" type="button" onclick="closeAbsentModal()">Отмена</button>
       </div>
     </div>
   </div>
