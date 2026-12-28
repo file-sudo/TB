@@ -1,6 +1,6 @@
 // APP: логика приложения — данные, история взвешиваний, график, расчёт, печать, демо,
 // пакетное взвешивание, предупреждение о падении веса, сводка по группе, прогноз,
-// импорт CSV, отчёт, ПИН, виртуализация списка, история изменений, свайпы (проверен/отсутствует)
+// импорт CSV, отчёт, ПИН, виртуализация списка, история изменений, свайпы, обновление SW
 const STORAGE_KEY = 'calves_v4';
 const COLOR_KEY = 'calves_color';
 const PRINT_KEY = 'calves_print';
@@ -680,7 +680,7 @@ function hideDemoBanner() {
 
 /* ---------- СВОДКА ПО ГРУППЕ ---------- */
 function renderGroupSummary() {
-  const active = calves.filter(c => !c.exit);
+  const active = calves.filter(c => !c.exit && !c.absent);
   const gains = { male: [], female: [] };
   active.forEach(c => {
     const g = calcGain(c);
@@ -732,6 +732,10 @@ function debouncedRender() {
 }
 
 /* ---------- СПИСОК (порционный рендер + свайпы) ---------- */
+function isArchived(c) {
+  return !!c.exit || !!c.absent;
+}
+
 function renderList() {
   const q = (document.getElementById('search').value || '').toLowerCase().trim();
   const numSort = parseFloat(document.getElementById('f-num-sort').value);
@@ -742,10 +746,10 @@ function renderList() {
   const birthTo = document.getElementById('f-birth-to').value;
 
   const total = calves.length;
-  const active = calves.filter(c => !c.exit).length;
-  const male = calves.filter(c => c.sex === 'male' && !c.exit).length;
-  const female = calves.filter(c => c.sex === 'female' && !c.exit).length;
-  const out = calves.filter(c => c.exit).length;
+  const active = calves.filter(c => !isArchived(c)).length;
+  const male = calves.filter(c => c.sex === 'male' && !isArchived(c)).length;
+  const female = calves.filter(c => c.sex === 'female' && !isArchived(c)).length;
+  const out = calves.filter(c => isArchived(c)).length;
 
   document.getElementById('count').textContent = `Всего: ${total}`;
   document.getElementById('st-active').textContent = active;
@@ -760,8 +764,8 @@ function renderList() {
   };
 
   let items = calves.slice();
-  if (mode === 'live') items = items.filter(c => !c.exit);
-  else items = items.filter(c => !!c.exit);
+  if (mode === 'live') items = items.filter(c => !isArchived(c));
+  else items = items.filter(c => isArchived(c));
 
   if (q) items = items.filter(c => c.number.toLowerCase().includes(q));
   if (sex) items = items.filter(c => c.sex === sex);
@@ -811,7 +815,7 @@ function renderList() {
   const visible = items.slice(0, listChunk);
   list.innerHTML = visible.map(c => {
     const g = getGain(c);
-    const isOut = !!c.exit;
+    const isOut = isArchived(c);
     const stale = !isOut && isStale(c);
     const feed = g ? g.days : null;
     const checked = !!c.checked && !isOut;
@@ -828,7 +832,7 @@ function renderList() {
         </div>
         <div class="item-actions">
           ${isOut
-            ? `<span class="status">сдан ${fmtDate(c.exit)}</span>`
+            ? `<span class="status">${c.exit ? 'сдан ' + fmtDate(c.exit) : 'отсутствует'}</span>`
             : (stale
                 ? `<span class="stale-tag">давно не взвеш.</span>`
                 : (g ? `<span class="pill">${fmt(g.kg)} кг/сут</span>`
@@ -889,16 +893,14 @@ function attachSwipes() {
       const dy = t.clientY - startY;
       if (Math.abs(dx) < SWIPE_THRESHOLD || Math.abs(dx) < Math.abs(dy)) return;
 
-      if (mode !== 'live') return; // свайпы только в журнале
+      if (mode !== 'live') return;
 
       const c = calves.find(x => x.id === id);
       if (!c) return;
 
       if (dx > 0) {
-        // свайп вправо → «отсутствует»
         openAbsentModal(id);
       } else {
-        // свайп влево → «проверен / на месте»
         c.checked = !c.checked;
         persist();
         pushHistory('Проверен', `№ ${c.number}: ${c.checked ? 'на месте' : 'снято'}`);
@@ -906,7 +908,6 @@ function attachSwipes() {
       }
     }, { passive: true });
 
-    // отменяем click после свайпа
     el.addEventListener('click', (e) => {
       if (swiped) {
         e.preventDefault();
@@ -933,15 +934,9 @@ function confirmAbsent() {
   if (!c) { closeAbsentModal(); return; }
 
   const date = document.getElementById('absent-date').value;
-  const check = document.getElementById('absent-check').checked;
 
   c.absent = true;
   if (date) c.exit = date;
-
-  // без даты — просто пометка «отсутствует», в архив (isOut определяется по exit или absent)
-  if (!date && !check) {
-    // если ничего не выбрано — всё равно считаем отсутствующим
-  }
 
   persist();
   pushHistory('Отсутствует', `№ ${c.number}${date ? ' (' + fmtDate(date) + ')' : ''}`);
@@ -1264,7 +1259,7 @@ function removeWeighing(calfId, date) {
 
 /* ---------- ПАКЕТНОЕ ВЗВЕШИВАНИЕ ---------- */
 function openBatchWeigh() {
-  const active = calves.filter(c => !c.exit && !c.absent);
+  const active = calves.filter(c => !isArchived(c));
   if (!active.length) { alert('Нет активных телят.'); return; }
 
   document.getElementById('batch-date').value = new Date().toISOString().slice(0, 10);
@@ -1532,6 +1527,46 @@ function escapeHtml(s) {
   }[m]));
 }
 
+/* ---------- ОБНОВЛЕНИЕ SERVICE WORKER ---------- */
+function showUpdateModal() {
+  document.getElementById('update-modal').classList.add('show');
+}
+function closeUpdateModal() {
+  document.getElementById('update-modal').classList.remove('show');
+}
+function reloadForUpdate() {
+  window.location.reload();
+}
+
+function initServiceWorkerUpdates() {
+  if (!('serviceWorker' in navigator)) return;
+
+  navigator.serviceWorker.register('./sw.js')
+    .then(reg => {
+      reg.update().catch(() => {});
+
+      // если уже есть ожидающий SW
+      if (reg.waiting) showUpdateModal();
+
+      reg.addEventListener('updatefound', () => {
+        const nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener('statechange', () => {
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+            showUpdateModal();
+          }
+        });
+      });
+    })
+    .catch(() => {});
+
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data && e.data.type === 'SW_UPDATED') {
+      showUpdateModal();
+    }
+  });
+}
+
 /* ---------- «НАЗАД» НЕ ВОЗВРАЩАЕТ НА SPLASH ---------- */
 window.addEventListener('popstate', () => {
   if (document.getElementById('screen-list').classList.contains('active')) {
@@ -1546,11 +1581,4 @@ window.addEventListener('popstate', () => {
 initColor();
 initPrintSettings();
 renderList();
-
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js')
-      .then(reg => reg.update())
-      .catch(() => {});
-  });
-}
+initServiceWorkerUpdates();
