@@ -1,5 +1,5 @@
-// SW: service worker — кэширование и оффлайн-режим
-const CACHE_NAME = 'calves-cache-v27';
+// SW: service worker — кэширование, оффлайн-режим, уведомление об обновлении
+const CACHE_NAME = 'calves-cache-v28';
 const ASSETS = [
   './',
   './index.html',
@@ -26,6 +26,13 @@ self.addEventListener('activate', (e) => {
     )
   );
   self.clients.claim();
+
+  // сообщаем всем открытым вкладкам, что SW обновился
+  self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {
+    clients.forEach(client => {
+      client.postMessage({ type: 'SW_UPDATED' });
+    });
+  });
 });
 
 self.addEventListener('fetch', (e) => {
