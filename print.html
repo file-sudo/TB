@@ -1,12 +1,18 @@
-<!-- PRINT: таблица для печати и PDF (А4 альбомная), архив по месяцам -->
+<!-- PRINT: таблица для печати и PDF (А4 альбомная), архив по месяцам, принудительно светлая схема -->
 <!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
   <title>Таблица — Учёт телят</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      color-scheme: light;
+      background: #fff;
+      color: #111;
+    }
     body {
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       background: #f3f4f7; color: #111; padding: 16px;
@@ -25,26 +31,28 @@
     .sheet {
       background: #fff; border: 1px solid #d9dce3;
       border-radius: 6px; padding: 20px; overflow-x: auto; margin: 0;
+      color: #111;
     }
-    .sheet-title { font-size: 18px; font-weight: 800; margin-bottom: 6px; }
+    .sheet-title { font-size: 18px; font-weight: 800; margin-bottom: 6px; color: #111; }
     .sheet-sub {
       display: flex; justify-content: space-between; gap: 12px;
       font-size: 13px; color: #333; margin-bottom: 12px; flex-wrap: wrap;
     }
     .group-title {
       font-size: 15px; font-weight: 800; margin: 18px 0 8px;
-      padding-top: 10px; border-top: 1px dashed #bbb;
+      padding-top: 10px; border-top: 1px dashed #bbb; color: #111;
     }
     .group-title:first-of-type { margin-top: 6px; border-top: none; padding-top: 0; }
     table {
       width: 100%; border-collapse: collapse; font-size: 12px;
-      min-width: 980px; table-layout: fixed;
+      min-width: 980px; table-layout: fixed; background: #fff; color: #111;
     }
     th, td {
       border: 1px solid #111; padding: 6px 8px;
       text-align: center; white-space: nowrap;
+      background: #fff; color: #111;
     }
-    th { background: #f0f1f4; font-weight: 700; }
+    th { background: #f0f1f4; font-weight: 700; color: #111; }
     col.c-no     { width: 5%; }
     col.c-bw     { width: 8%; }
     col.c-birth  { width: 10%; }
@@ -61,23 +69,49 @@
       display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
     }
     .page-footer { display: none; font-size: 11px; color: #333; text-align: right; margin-top: 8px; }
+
     @media print {
       @page { size: A4 landscape; margin: 10mm; }
+
       html, body {
-        width: 100%; background: #fff; padding: 0; margin: 0;
-        -webkit-print-color-adjust: exact; print-color-adjust: exact;
+        width: 100%;
+        background: #fff !important;
+        color: #111 !important;
+        padding: 0; margin: 0;
+        color-scheme: light !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
       }
+
       .top { display: none; }
       .sheets { display: block; max-width: none; width: 100%; margin: 0; }
-      .sheet { width: 100%; border: none; border-radius: 0; padding: 0; margin: 0; overflow: visible; }
+      .sheet {
+        width: 100%; border: none; border-radius: 0; padding: 0; margin: 0;
+        overflow: visible;
+        background: #fff !important;
+        color: #111 !important;
+      }
       .print-page { page-break-after: always; break-after: page; }
       .print-page:last-child { page-break-after: auto; break-after: auto; }
-      table { width: 100%; min-width: 0; font-size: 10px; }
-      th, td { padding: 4px 4px; white-space: normal; word-break: break-word; }
-      .sheet-title { font-size: 15px; }
-      .sheet-sub { font-size: 11px; }
-      .group-title { font-size: 12px; }
-      .page-footer { display: block; }
+
+      table {
+        width: 100%; min-width: 0; font-size: 10px;
+        background: #fff !important;
+        color: #111 !important;
+      }
+      th, td {
+        padding: 4px 4px; white-space: normal; word-break: break-word;
+        border-color: #111 !important;
+        background: #fff !important;
+        color: #111 !important;
+      }
+      th { background: #f0f1f4 !important; }
+
+      .sheet-title { font-size: 15px; color: #111 !important; }
+      .sheet-sub { font-size: 11px; color: #333 !important; }
+      .group-title { font-size: 12px; color: #111 !important; }
+      .signature { color: #222 !important; }
+      .page-footer { display: block; color: #333 !important; }
     }
   </style>
 </head>
@@ -370,8 +404,8 @@
 
     const calves = loadCalves();
     const filter = loadFilter();
-    let active = calves.filter(c => !c.exit);
-    let archive = calves.filter(c => !!c.exit);
+    let active = calves.filter(c => !c.exit && !c.absent);
+    let archive = calves.filter(c => !!c.exit || !!c.absent);
     if (filter) active = applyFilter(active, filter);
 
     document.getElementById('sheets').innerHTML =
